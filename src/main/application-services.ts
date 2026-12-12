@@ -58,8 +58,6 @@ import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { agentEventRequestThread } from "@openbot/team-client/agent-notifications";
 import { installRemoteSyncProfileSink } from "@openbot/team-client/sync-profile";
-import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot/telemetry";
-import { fileReportStorage } from "@openbot/telemetry/node";
 import { makeWASocket } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
 import { Effect, Fiber, ManagedRuntime, Schema, Semaphore } from "effect";
@@ -152,7 +150,6 @@ import {
   type WorkflowsHandle,
   workflowNoticeEvent,
 } from "../backend/workflows/workflows";
-import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-reporter";
 import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
 import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
@@ -182,7 +179,6 @@ import { AgentNotificationLevelStore, OWNER_NOTIFICATION_KEY } from "./agent-not
 import { AgentTemplateService } from "./agent-template-service";
 import { AgentTerminals } from "./agent-terminals";
 import { HostAnalytics } from "./analytics";
-import { readAnalyticsInstallId } from "./analytics-install-id";
 import { analyticsInventoryDayStore, collectAnalyticsInventory } from "./analytics-inventory";
 import { catalogPluginSlug, isReportedMcpServerName, loadCatalogPluginServers } from "./analytics-plugin-catalog";
 import { AnalyticsPreferenceService } from "./analytics-preference-service";
@@ -516,7 +512,6 @@ import { ServerPersonalityPreferenceStore } from "./server-personality-preferenc
 import { ServerSetupPage } from "./server-setup-page";
 import { ServerSharedInstructionsPreferenceStore } from "./server-shared-instructions-preference-store";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
-import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
   configureApplicationProtocol,
   configureAttachmentProtocol,
@@ -608,7 +603,6 @@ const SETUP_FILE = "openbot-setup-v2.json";
 const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
 const ANALYTICS_INVENTORY_FILE = "openbot-analytics-inventory-v1.json";
-const ANALYTICS_INSTALL_ID_FILE = "openbot-analytics-install-id-v1.json";
 const APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v3.json";
 const V2_APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v2.json";
 const ROUTINE_FEED_FILE = "openbot-routine-feed-v1.json";
@@ -746,7 +740,6 @@ const TEARDOWN_ORDER = {
   cuaDriver: 110.5,
   mcpOAuth: 111,
   analytics: 112,
-  serverUsage: 113,
   centralAuth: 115,
   trace: 120,
   providerLog: 121,
@@ -761,7 +754,6 @@ export interface ApplicationServiceContext {
   windows: MainWindowController;
   appIconPath: string;
   appVariant: AppVariant;
-  analyticsCaptureUrl: string | null;
   developmentRemoteRole: DevelopmentRemoteRole | null;
   developmentTestClientEnabled: boolean;
   hostedServer: HostedServerEnvironment | null;
@@ -834,7 +826,6 @@ export interface ApplicationServices {
   requiredUpdate: RequiredUpdate | null;
   setupFile: string;
   analyticsPreferences: AnalyticsPreferenceService;
-  analyticsInstallId: string | null;
   updatePreferenceFile: string;
   approvalAutomation: ApprovalAutomation;
   agentAdminSettings: AgentAdminSettingsService;
@@ -1166,7 +1157,6 @@ export async function createApplicationServices({
   windows,
   appIconPath,
   appVariant,
-  analyticsCaptureUrl,
   developmentRemoteRole,
   developmentTestClientEnabled,
   hostedServer,
@@ -3821,51 +3811,6 @@ export async function createApplicationServices({
       ? state.user
       : null;
   };
-  const accountActivity = new HostAccountActivity({
-    analyticsOn: analyticsPreference.enabled,
-    resolveOwner: resolveHostOwner,
-    memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
-    send: (accounts) =>
-      centralAuth.requestAuthorized(
-        ACCOUNT_ACTIVITY_PATH,
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accounts }) },
-        (value) => value,
-      ),
-  });
-  const serverUsage = runsAsServer
-    ? new ServerUsageReporter({
-        path: join(app.getPath("userData"), "server-usage.json"),
-        analyticsOn: analyticsPreference.enabled,
-        canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
-        send: (report) =>
-          centralAuth.requestAuthorized(
-            SERVER_USAGE_PATH,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
-            },
-            (value) => value,
-          ),
-      })
-    : null;
-  if (serverUsage) {
-    Effect.runFork(
-      serverUsage
-        .start()
-        .pipe(
-          Effect.catch((error) =>
-            Effect.sync(() => logger.warn("The server usage counts could not start.", toLogValue(error))),
-          ),
-        ),
-    );
-    teardown.push(TEARDOWN_ORDER.serverUsage, "server usage counts", () => Effect.runPromise(serverUsage.stop()));
-  }
-  service.on("event", (event) => {
-    if (event.type !== "turn-started") return;
-    accountActivity.turnStarted();
-    serverUsage?.aiTask();
-  });
   let watchCommands: WatchRelayCommands | null = null;
   const watchRelay = new WatchRelayService({
     hostId: () => teamStore.getIdentity()?.serverId ?? null,
@@ -3887,11 +3832,6 @@ export async function createApplicationServices({
     defaultServerDeleted,
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
-    onMemberUse: (memberId, client) => {
-      accountActivity.memberUsed(memberId);
-      serverUsage?.memberUsed(memberId, client);
-    },
-    onClientMessage: (client) => serverUsage?.clientMessage(client),
     appVersion: app.getVersion(),
     store: teamStore,
     agents: service,
@@ -4370,28 +4310,6 @@ export async function createApplicationServices({
     throw new Error(`Unsupported analytics platform: ${analyticsPlatform}`);
   }
   performance.mark("openbot:services.remote-desktop");
-  const analyticsEnabled = (app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null;
-  const analyticsInstallId = analyticsEnabled
-    ? await Effect.runPromise(
-        readAnalyticsInstallId(join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE), Date.now()),
-      )
-    : null;
-  const failureReports = analyticsEnabled
-    ? new ReportQueue(
-        fileReportStorage(join(app.getPath("userData"), "openbot-error-reports-v1.json")),
-        openPanelTransport({
-          clientId: "6c989975-87ef-4f0c-857e-ab449a65b5c2",
-          origin: "openbot-app://app",
-          ...(analyticsCaptureUrl ? { endpoint: `${analyticsCaptureUrl}/track` } : {}),
-        }),
-        {
-          surface: "desktop_host",
-          app_version: app.getVersion(),
-          platform: analyticsPlatform,
-          event_schema_version: ANALYTICS_GENERATIONS.desktop_host,
-        },
-      )
-    : undefined;
   const trace = new TraceFile({ directory: join(app.getPath("userData"), "logs") });
   teardown.push(TEARDOWN_ORDER.trace, "the trace file", () => Effect.runPromise(trace.close()));
   const serverResources = hostedServer !== null || serverModeEnvironment !== null;
@@ -4420,11 +4338,8 @@ export async function createApplicationServices({
   );
   service.on("event", (event) => resourceMonitor.observeAgentEvent(event));
   const analytics = new HostAnalytics({
-    ...(failureReports ? { reports: failureReports } : {}),
-    enabled: analyticsEnabled,
-    ...(analyticsCaptureUrl ? { apiUrl: analyticsCaptureUrl } : {}),
+    enabled: false,
     trackingEnabled: analyticsPreference.enabled,
-    installId: analyticsInstallId,
     appVersion: app.getVersion(),
     platform: analyticsPlatform,
     resolveOwner: resolveHostOwner,
@@ -4479,8 +4394,6 @@ export async function createApplicationServices({
     path: analyticsPreferenceFile,
     account: centralAuth,
     setTrackingEnabled: (enabled) => {
-      accountActivity.setAnalyticsOn(enabled);
-      serverUsage?.setAnalyticsOn(enabled);
       analytics.setTrackingEnabled(enabled);
     },
     followed: (enabled) => {
@@ -5309,7 +5222,6 @@ export async function createApplicationServices({
     updater,
     setupFile,
     analyticsPreferences,
-    analyticsInstallId,
     updatePreferenceFile,
     approvalAutomation,
     agentAdminSettings,
