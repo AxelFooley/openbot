@@ -84,6 +84,13 @@ export function ProactivityPanel(props: { agentId: string }) {
                 }
               />
               <SwitchField
+                label={t("proactivity.autoWatch")}
+                checked={value().preferences.autoWatch}
+                onChange={(autoWatch) =>
+                  void act(() => window.openbot.proactivity.setPreferences({ agentId: props.agentId, autoWatch }), load)
+                }
+              />
+              <SwitchField
                 label={t("proactivity.push")}
                 checked={value().preferences.pushEnabled}
                 onChange={(pushEnabled) =>

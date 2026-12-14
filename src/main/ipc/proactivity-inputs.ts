@@ -28,7 +28,7 @@ export function parseProactivityPreferences(value: unknown): SetProactivityPrefe
   };
   number("minScore");
   number("maxEditionsPerDay");
-  for (const key of ["enabled", "pushEnabled"]) {
+  for (const key of ["enabled", "pushEnabled", "autoWatch"]) {
     const item = record[key];
     if (item !== undefined && typeof item !== "boolean") throw new Error(`Invalid proactivity preference ${key}.`);
   }
@@ -36,6 +36,7 @@ export function parseProactivityPreferences(value: unknown): SetProactivityPrefe
     agentId: record.agentId,
     ...(typeof record.enabled === "boolean" ? { enabled: record.enabled } : {}),
     ...(typeof record.pushEnabled === "boolean" ? { pushEnabled: record.pushEnabled } : {}),
+    ...(typeof record.autoWatch === "boolean" ? { autoWatch: record.autoWatch } : {}),
     ...(typeof record.minScore === "number" ? { minScore: record.minScore } : {}),
     ...(typeof record.maxEditionsPerDay === "number" ? { maxEditionsPerDay: record.maxEditionsPerDay } : {}),
   };

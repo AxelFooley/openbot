@@ -1480,6 +1480,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       urgentMinScore: 85,
       pushEnabled: true,
       pushMinScore: 85,
+      autoWatch: true,
       topicCooldownHours: 72,
       explorationRate: 0.05,
     },

@@ -24,6 +24,7 @@ export interface ProactivityPreferencesView {
   urgentMinScore: number;
   pushEnabled: boolean;
   pushMinScore: number;
+  autoWatch: boolean;
   topicCooldownHours: number;
   explorationRate: number;
 }
@@ -95,6 +96,7 @@ export interface SetProactivityPreferencesInput {
   agentId: string;
   enabled?: boolean;
   pushEnabled?: boolean;
+  autoWatch?: boolean;
   minScore?: number;
   maxEditionsPerDay?: number;
 }
@@ -116,6 +118,7 @@ export function isProactivityPreferencesView(value: unknown): value is Proactivi
     isNumber(value.minScore) &&
     isNumber(value.urgentMinScore) &&
     typeof value.pushEnabled === "boolean" &&
+    typeof value.autoWatch === "boolean" &&
     isNumber(value.pushMinScore) &&
     isNumber(value.topicCooldownHours) &&
     isNumber(value.explorationRate)
