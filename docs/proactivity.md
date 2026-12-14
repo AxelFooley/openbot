@@ -79,6 +79,9 @@ Prepared work stays reversible. Existing approval rules still govern every exter
 Discovery can run on the host instead of inside a routine. A source is registered disabled and is
 polled only after a person approves the watch in that agent's own chat:
 
+- With `autoWatch` on, which is the default, a source the agent can already read is watched without a
+  separate approval: the person enabled proactivity, so that is the consent. An explicit off stays off;
+  auto-watch never turns a revoked source back on.
 - `proactivity_watch_source` registers and approves one source, or revokes it on the next call.
 - `proactivity_unwatch_source` revokes a watch.
 - `proactivity_list_sources` shows each source with its approval, last poll and last read error.

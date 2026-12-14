@@ -35,3 +35,9 @@
   push kind, and `PushNotificationService.notifyProactive` with level, mute and token checks.
 - A Proactivity panel in the agent settings: candidates with snooze and dismiss, the watched-source
   list with its own watch switch and last read error, precision, and why the agent stayed quiet.
+
+### Changed
+
+- Background reading no longer needs a per-source approval on the owner's own install. With
+  `autoWatch` on (default), granted sources are watched as soon as proactivity is enabled; a source a
+  person turns off stays off, and the per-source switch remains as an off control.
