@@ -35,16 +35,19 @@ describe("proactivity migration", () => {
       "proactivity_candidates",
       "proactivity_commitments",
       "proactivity_deliveries",
+      "proactivity_editions",
+      "proactivity_events",
       "proactivity_feedback",
       "proactivity_preferences",
       "proactivity_runs",
+      "proactivity_sources",
     ]);
-    expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 80 });
+    expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 81 });
     expect(before).toEqual({ count: 72 });
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
     migrateOpenBotDatabase(db);
-    expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 80 });
+    expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 81 });
   });
 
   it("rolls back tables and marker after a late failure, then retries", () => {
@@ -57,14 +60,14 @@ describe("proactivity migration", () => {
     expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     db.exec("DROP TRIGGER fail_marker");
     migrateOpenBotDatabase(db);
-    expect(tables(db)).toHaveLength(6);
+    expect(tables(db)).toHaveLength(9);
   });
 
   it("rejects newer and incomplete histories", () => {
     const db = databaseAt(79);
-    db.exec("INSERT INTO schema_migrations VALUES(81, 'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(82, 'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version = 81; DELETE FROM schema_migrations WHERE version = 78");
+    db.exec("DELETE FROM schema_migrations WHERE version = 82; DELETE FROM schema_migrations WHERE version = 78");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 78");
     expect(tables(db)).toEqual([]);
   });

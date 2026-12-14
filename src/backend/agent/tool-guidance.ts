@@ -164,6 +164,11 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "proactivity_dismiss_candidate":
     case "proactivity_record_feedback":
     case "proactivity_recheck_candidate":
+    case "proactivity_list_sources":
+    case "proactivity_watch_source":
+    case "proactivity_unwatch_source":
+    case "proactivity_metrics":
+    case "proactivity_mark_acted":
     case "proactivity_upsert_commitment":
       return "Proactivity is off until a person turns it on in this chat. Discovery routines propose candidates with evidence and source references; they do not message the person. A delivery routine claims one edition from the host gate, sends one bundled message only when the result is claimed, then confirms delivery. A quiet result means send nothing and end with routine_no_update. Recheck needsRecheck items against their source before delivery. Never use a candidate as permission to contact anyone, spend money, delete data or change an external account.";
     case "html_render":

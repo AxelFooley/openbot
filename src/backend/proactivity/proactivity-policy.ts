@@ -19,6 +19,11 @@ export interface ProactivityPreferences {
   minScore: number;
   urgentMinScore: number;
   topicCooldownHours: number;
+  maxPerHour: number;
+  maxPerWeek: number;
+  explorationRate: number;
+  pushEnabled: boolean;
+  pushMinScore: number;
   updatedAt: string;
 }
 
@@ -32,7 +37,65 @@ export const DEFAULT_PROACTIVITY_PREFERENCES: Omit<ProactivityPreferences, "agen
   minScore: 55,
   urgentMinScore: 85,
   topicCooldownHours: 72,
+  maxPerHour: 1,
+  maxPerWeek: 8,
+  explorationRate: 0.05,
+  pushEnabled: true,
+  pushMinScore: 85,
 };
+
+export interface PushDecision {
+  preferences: ProactivityPreferences;
+  score: number;
+  urgency: "normal" | "urgent";
+  now: Date;
+  lastPushAt: string | null;
+}
+
+/**
+ * Push is the most expensive interruption, so it is the narrowest rule: on, at or above the push
+ * score, inside the wake window unless urgent, and at most one push an hour.
+ */
+export function pushAllowed(decision: PushDecision): boolean {
+  if (!decision.preferences.pushEnabled) return false;
+  if (decision.score < decision.preferences.pushMinScore) return false;
+  if (decision.urgency !== "urgent" && !insideWakeWindow(decision.preferences, decision.now)) return false;
+  if (!decision.lastPushAt) return true;
+  const last = Date.parse(decision.lastPushAt);
+  return !Number.isFinite(last) || decision.now.getTime() - last >= 60 * 60_000;
+}
+
+// One `acted` outweighs several ignored deliveries: the topic that earned action gets a lower bar.
+const LESS_FEEDBACK_WEIGHT = 10;
+const ACTED_FEEDBACK_WEIGHT = 8;
+const FATIGUE_WEIGHT = 8;
+const LESS_WINDOW_DAYS = 30;
+const ACTED_WINDOW_DAYS = 90;
+const THRESHOLD_FLOOR = 30;
+const THRESHOLD_CEILING = 95;
+
+export function fatiguePenalty(deliveriesLastWeek: number, maxPerWeek: number): number {
+  return Math.round(FATIGUE_WEIGHT * Math.max(0, deliveriesLastWeek - maxPerWeek / 2));
+}
+
+export function effectiveThreshold(
+  baseThreshold: number,
+  lessFeedback: number,
+  actedFeedback: number,
+  fatigue: number,
+): number {
+  const adapted = baseThreshold + LESS_FEEDBACK_WEIGHT * lessFeedback - ACTED_FEEDBACK_WEIGHT * actedFeedback + fatigue;
+  return Math.max(THRESHOLD_FLOOR, Math.min(THRESHOLD_CEILING, Math.round(adapted)));
+}
+
+export function feedbackWindowStart(now: Date, kind: "less" | "acted"): string {
+  const days = kind === "less" ? LESS_WINDOW_DAYS : ACTED_WINDOW_DAYS;
+  return new Date(now.getTime() - days * 24 * 60 * 60_000).toISOString();
+}
+
+export function explorationEnabled(rate: number, draw: number): boolean {
+  return rate > 0 && draw < rate;
+}
 
 export function scoreCandidate(components: ProactivityScoreComponents): number {
   const total =

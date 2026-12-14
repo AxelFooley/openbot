@@ -19,6 +19,14 @@ const preferencesSchema = z.strictObject({
   minScore: z.number().int().min(0).max(100).optional(),
   urgentMinScore: z.number().int().min(0).max(100).optional(),
   topicCooldownHours: z.number().int().min(0).max(8760).optional(),
+  maxPerHour: z.number().int().min(0).max(24).optional().describe("Hard cap on editions an hour; 0 disables it."),
+  maxPerWeek: z.number().int().min(0).max(200).optional().describe("Hard cap on editions a week; 0 disables it."),
+  explorationRate: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe("Chance per edition of trying one below-threshold candidate from a topic never delivered."),
 });
 
 const proposeSchema = z.strictObject({
@@ -43,6 +51,11 @@ const proposeSchema = z.strictObject({
   urgency: z.enum(["normal", "urgent"]).optional(),
   expiresAt: timestamp.optional(),
   checkedAt: timestamp.optional().describe("When the evidence was last checked against its source."),
+  detectorId: z.string().trim().min(1).max(120).optional().describe("Which detector produced this candidate."),
+  sourceId: z.string().trim().min(1).max(200).optional().describe("Which watched source it came from."),
+  clusterKey: z.string().trim().min(1).max(200).optional().describe("Same story seen elsewhere, for dedupe."),
+  evidenceHash: z.string().trim().max(200).optional().describe("Cheap novelty check independent of the revision."),
+  attentionCost: z.number().int().min(0).max(3).optional().describe("0 digest, 1 normal, 3 urgent."),
 });
 
 const listSchema = z.strictObject({
@@ -55,6 +68,12 @@ const confirmSchema = z.strictObject({
   candidateIds: z.array(id).min(1).max(20),
   channel: z.string().trim().min(1).max(80).default("chat"),
   messageRef: z.string().max(500).optional(),
+});
+
+const watchSchema = z.strictObject({
+  kind: z.enum(["inbox", "calendar", "commitment", "folder", "webhook", "custom"]),
+  connectorId: z.string().trim().min(1).max(200).optional(),
+  path: z.string().trim().min(1).max(1000).optional().describe("Folder to watch, for kind folder."),
 });
 
 const commitmentSchema = z.strictObject({
@@ -130,6 +149,34 @@ export const PROACTIVITY_TOOL_DEFINITIONS = [
     shape: { candidateId: id, stillValid: z.boolean(), evidenceRevision: z.string().max(200).optional() },
   },
   {
+    name: "proactivity_list_sources",
+    description: "List the sources this agent watches, with their watch approval, last poll and last read error.",
+    shape: {},
+  },
+  {
+    name: "proactivity_watch_source",
+    description:
+      "Start watching one source in the background, for example a folder. Only a person's message in this OpenBot chat can approve a watch, and the same call revokes it. Reading is all a source can do.",
+    shape: watchSchema.shape,
+  },
+  {
+    name: "proactivity_unwatch_source",
+    description: "Stop polling one watched source. Only a person's message in this OpenBot chat can revoke a watch.",
+    shape: { sourceId: id },
+  },
+  {
+    name: "proactivity_metrics",
+    description:
+      "Read this agent's proactive delivery precision: delivered, acted, dismissed, ignored, editions, quiet editions and the precision ratio.",
+    shape: {},
+  },
+  {
+    name: "proactivity_mark_acted",
+    description:
+      "Record that the person acted on a delivered candidate. Only for a real action you can point at, such as the reply being sent or the document opened.",
+    shape: { candidateId: id },
+  },
+  {
     name: "proactivity_upsert_commitment",
     description: "Save or update one open commitment, goal or dependency for later proactive checks.",
     shape: commitmentSchema.shape,
@@ -140,7 +187,12 @@ export const PROACTIVITY_TOOL_NAMES: ReadonlySet<string> = new Set(
   PROACTIVITY_TOOL_DEFINITIONS.map((tool) => tool.name),
 );
 
-const PERSON_ONLY_TOOLS: ReadonlySet<string> = new Set(["proactivity_set_preferences", "proactivity_record_feedback"]);
+const PERSON_ONLY_TOOLS: ReadonlySet<string> = new Set([
+  "proactivity_set_preferences",
+  "proactivity_record_feedback",
+  "proactivity_watch_source",
+  "proactivity_unwatch_source",
+]);
 
 export const handleProactivityTool = Effect.fn("ProactivityTools.handle")(function* (
   tool: string,
@@ -211,6 +263,35 @@ export const handleProactivityTool = Effect.fn("ProactivityTools.handle")(functi
         );
         store.recordFeedback(agentId, input.topic, input.kind, input.candidateId, input.note);
         return openBotToolResult({ recorded: true });
+      }
+      case "proactivity_list_sources":
+        return openBotToolResult({ sources: store.sources(agentId) });
+      case "proactivity_watch_source": {
+        const input = yield* toolStep(() => watchSchema.parse(args ?? {}));
+        const existing = store.sources(agentId).find((source) => source.kind === input.kind);
+        const source =
+          existing ??
+          store.registerSource(agentId, {
+            kind: input.kind,
+            connectorId: input.connectorId ?? null,
+            config: input.path ? { path: input.path } : {},
+          });
+        const watching = source.watchApprovedAt !== null;
+        return openBotToolResult({
+          source: store.approveWatch(agentId, source.sourceId, !watching),
+          watching: !watching,
+          existed: existing !== undefined,
+        });
+      }
+      case "proactivity_unwatch_source": {
+        const input = yield* toolStep(() => z.strictObject({ sourceId: id }).parse(args));
+        return openBotToolResult({ source: store.approveWatch(agentId, input.sourceId, false) });
+      }
+      case "proactivity_metrics":
+        return openBotToolResult(store.metrics(agentId));
+      case "proactivity_mark_acted": {
+        const input = yield* toolStep(() => z.strictObject({ candidateId: id }).parse(args));
+        return openBotToolResult(store.markActed(agentId, input.candidateId));
       }
       case "proactivity_recheck_candidate": {
         const input = yield* toolStep(() =>

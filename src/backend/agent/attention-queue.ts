@@ -20,6 +20,14 @@ import {
 export const AGENT_ATTACHMENT_ITEM_TYPE = "agent_attachment";
 const TURN_ATTACHMENT_MESSAGES = 8;
 
+/** A delivered proactive candidate that the person has not opened yet. */
+export interface ProactiveAttentionSource {
+  candidateId: string;
+  title: string;
+  summary: string;
+  updatedAt: string;
+}
+
 export interface AttentionQueueSources {
   agents: readonly { id: string; threadId: string | null }[];
   tasks: (agentId: string) => readonly AgentTask[];
@@ -31,6 +39,7 @@ export interface AttentionQueueSources {
   unread: (task: AgentTask) => boolean;
   latestReply: (agentId: string, threadId: string) => ConversationMessage | null;
   turnAttachments: (agentId: string, threadId: string, turnId: string, limit: number) => ConversationMessage[];
+  proactive?: (agentId: string) => readonly ProactiveAttentionSource[];
 }
 
 interface AgentContext {
@@ -204,5 +213,20 @@ export function buildAttentionQueue(sources: AttentionQueueSources): AttentionQu
     if (waits.length + threads.length >= ATTENTION_QUEUE_ITEM_LIMIT) break;
     if (sources.unread(task)) threads.push(threadItem(sources, task));
   }
-  return [...waits.sort(newestFirst), ...threads].slice(0, ATTENTION_QUEUE_ITEM_LIMIT);
+  const proactive: AttentionQueueItem[] = sources.proactive
+    ? [...contexts.keys()].flatMap((agentId) =>
+        (sources.proactive?.(agentId) ?? []).map((item) => ({
+          id: `proactive:${agentId}:${item.candidateId}`,
+          kind: "proactive",
+          agentId,
+          taskId: null,
+          messageId: null,
+          title: clip(item.title, ATTENTION_QUEUE_TITLE_LIMIT),
+          summary: clip(item.summary, ATTENTION_QUEUE_SUMMARY_LIMIT),
+          pictures: [],
+          updatedAt: item.updatedAt,
+        })),
+      )
+    : [];
+  return [...waits.sort(newestFirst), ...proactive.sort(newestFirst), ...threads].slice(0, ATTENTION_QUEUE_ITEM_LIMIT);
 }
