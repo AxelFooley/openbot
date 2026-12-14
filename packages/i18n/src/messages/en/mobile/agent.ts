@@ -593,6 +593,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.attention.loadFailed": "Could not load what needs you.",
   "mobile.agent.attention.offline": "Saved copy. Connect to the server to act on these.",
   "mobile.agent.attention.state.reply": "New reply in a thread",
+  "mobile.agent.attention.state.proactive": "Something worth a look",
   "mobile.agent.attention.archived": "Thread archived",
   "mobile.agent.attention.undo": "Undo",
   "mobile.agent.attention.open": "Open conversation",

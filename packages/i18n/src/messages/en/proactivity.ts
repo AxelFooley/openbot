@@ -1,0 +1,33 @@
+import { defineMessages } from "../../message";
+
+export const messages = defineMessages("proactivity", {
+  "proactivity.title": "Proactivity",
+  "proactivity.description":
+    "The agent watches what you approved and brings one thing at a time. It stays quiet when nothing is worth the interruption.",
+  "proactivity.enabled": "Let this agent bring things up",
+  "proactivity.push": "Push to my phone",
+  "proactivity.loadFailed": "Proactivity could not load.",
+  "proactivity.empty": "Nothing waiting. The agent is quiet.",
+  "proactivity.metrics": "{acted} acted on of {delivered} delivered, precision {precision}.",
+  "proactivity.metricsNoData": "No deliveries yet.",
+  "proactivity.candidates": "Waiting for you",
+  "proactivity.quiet": "Why it stayed quiet",
+  "proactivity.sources": "Watched sources",
+  "proactivity.sourcesEmpty": "No sources watched yet.",
+  "proactivity.watchFolder": "Watch a folder",
+  "proactivity.watchFolderPlaceholder": "/home/you/Documents",
+  "proactivity.watch": "Watch",
+  "proactivity.watching": "Watching",
+  "proactivity.notWatching": "Not watching",
+  "proactivity.dismiss": "Dismiss",
+  "proactivity.snooze": "Snooze a day",
+  "proactivity.lastPoll": "Last read {time}",
+  "proactivity.neverRead": "Not read yet",
+  "proactivity.sourceError": "Last read failed: {message}",
+  "proactivity.statusReady": "ready",
+  "proactivity.statusDelivered": "delivered",
+  "proactivity.statusSuppressed": "held back",
+  "proactivity.statusDismissed": "dismissed",
+  "proactivity.statusExpired": "expired",
+  "proactivity.statusClaimed": "sending",
+});
