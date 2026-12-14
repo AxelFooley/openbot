@@ -85,7 +85,17 @@ polled only after a person approves the watch in that agent's own chat:
 
 A detector reads one source with a cursor and returns facts. It cannot send, post, pay or change an
 external system. A poll that finds nothing new makes no candidate, and a read error is recorded on the
-source without stopping the run. Built-in detectors today are `commitment-due` and `folder-delta`.
+source without stopping the run. Built-in detectors are `commitment-due`, `folder-delta`, `inbox-delta`
+and `calendar-delta`. The last two read through the token the person already granted to the Google MCP
+connector, one page at a time, and never call a write endpoint.
+
+## Delivery surfaces
+
+A confirmed delivery of a high-score candidate can push to a phone. The host subscribes to
+`onProactiveDelivery` and sends with the `proactive` push kind, honoring the person's level, mute and
+token. A delivered candidate also appears in the attention queue as a `proactive` item for 72 hours,
+or until it is acted on. The renderer shows the candidate inbox and the watch list inside the agent's
+routines panel.
 
 ## Push
 

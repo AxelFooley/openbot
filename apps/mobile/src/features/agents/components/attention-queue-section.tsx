@@ -20,6 +20,7 @@ import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-question-mark";
 import MousePointer2 from "lucide-react-native/icons/mouse-pointer-2";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
+import Sparkles from "lucide-react-native/icons/sparkles";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -95,6 +96,7 @@ const KIND_ICON = {
   approval: ShieldCheck,
   takeover: MousePointer2,
   reply: MessageCircle,
+  proactive: Sparkles,
 } as const satisfies Record<AttentionQueueKind, LucideIcon>;
 
 const KIND_CHIP = {
@@ -103,6 +105,7 @@ const KIND_CHIP = {
   approval: AGENT_WAIT_ACTION.approval,
   takeover: AGENT_WAIT_ACTION.takeover,
   reply: "mobile.agent.attention.state.reply",
+  proactive: "mobile.agent.attention.state.proactive",
 } as const satisfies Record<AttentionQueueKind, MobileTextKey>;
 
 const KIND_STATE = {
@@ -111,6 +114,7 @@ const KIND_STATE = {
   approval: AGENT_WAIT_STATE.approval,
   takeover: AGENT_WAIT_STATE.takeover,
   reply: "mobile.agent.attention.state.reply",
+  proactive: "mobile.agent.attention.state.proactive",
 } as const satisfies Record<AttentionQueueKind, MobileTextKey>;
 
 export interface QueueEntry {

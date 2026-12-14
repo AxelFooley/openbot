@@ -26,3 +26,12 @@
 - Cross-agent `clusterKey` dedupe, same-agent `evidenceHash` dedupe, and a 72-hour ignore sweep.
 - `proactivity_metrics` with precision, and a `proactive` attention-queue kind so a delivered
   candidate appears in the Tasks queue.
+
+### Added
+
+- Live `inbox-delta` and `calendar-delta` detectors, reading through the existing Google MCP grant,
+  and a `folder-delta` and `commitment-due` pair already on the branch.
+- Push delivery bound in the shipped host: `onProactiveDelivery` on the agent service, a `proactive`
+  push kind, and `PushNotificationService.notifyProactive` with level, mute and token checks.
+- A Proactivity panel in the agent settings: candidates with snooze and dismiss, the watched-source
+  list with its own watch switch and last read error, precision, and why the agent stayed quiet.

@@ -1573,3 +1573,56 @@
     box-shadow: inset 0 0 0 2px var(--openbot-accent);
   }
 }
+
+/* Proactive panel: candidates, watched sources and why the agent stayed quiet. */
+.agent-routines-settings .agent-proactivity {
+  display: grid;
+  gap: var(--openbot-space-2);
+  padding: 12px 0 18px;
+  border-bottom: 1px solid var(--openbot-border-subtle);
+  margin-bottom: 14px;
+}
+
+.agent-routines-settings .agent-proactivity-header {
+  display: grid;
+  gap: 4px;
+}
+
+.agent-routines-settings .agent-proactivity-toggles {
+  display: grid;
+  gap: var(--openbot-space-2);
+}
+
+.agent-routines-settings .agent-proactivity-list {
+  display: grid;
+  gap: var(--openbot-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-routines-settings .agent-proactivity-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--openbot-space-3);
+  padding: 10px 12px;
+  border: 1px solid var(--openbot-border-subtle);
+  border-radius: var(--openbot-radius-md);
+}
+
+.agent-routines-settings .agent-proactivity-actions {
+  display: flex;
+  gap: var(--openbot-space-1);
+  flex-shrink: 0;
+}
+
+.agent-routines-settings .agent-proactivity-quiet {
+  padding-left: 2px;
+}
+
+.agent-routines-settings .agent-proactivity-watch {
+  display: flex;
+  gap: var(--openbot-space-2);
+  align-items: center;
+}
