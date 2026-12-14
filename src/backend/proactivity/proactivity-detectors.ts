@@ -26,6 +26,8 @@ export interface DetectorFact {
 /** The one cursor shape the built-in detectors use: the last modification time seen per entry. */
 export interface DetectorCursor {
   seen?: Readonly<Record<string, number>>;
+  /** Epoch seconds for the inbox or an ISO time for the calendar. */
+  since?: number | string;
 }
 
 export interface DetectorContext {
@@ -87,6 +89,119 @@ export function commitmentDueDetector(store: ProactivityStore): ProactivityDetec
         }))
         .slice(0, context.limits.maxItems);
       return { cursor: {}, facts };
+    },
+  };
+}
+
+/** One message the person's inbox reader already fetched; the detector never touches a mailbox itself. */
+export interface InboxMessageFact {
+  id: string;
+  subject: string;
+  from: string;
+  snippet: string;
+  receivedAt: string;
+}
+
+export interface InboxReader {
+  /** Messages that arrived after `sinceSeconds` (epoch seconds), newest first. */
+  listSince(sinceSeconds: number, max: number): Promise<InboxMessageFact[]>;
+}
+
+/**
+ * New mail since the last poll. The reader owns the connector grant, so this detector can only see
+ * what the person already allowed the agent to read, and it never marks, moves or replies.
+ */
+export function inboxDeltaDetector(reader: InboxReader): ProactivityDetector {
+  return {
+    id: "inbox-delta",
+    kind: "inbox",
+    cadenceMinutes: 20,
+    async poll(context) {
+      const since =
+        typeof context.cursor.since === "number"
+          ? context.cursor.since
+          : Math.floor(context.now.getTime() / 1000) - 24 * 3600;
+      const messages = await reader.listSince(since, context.limits.maxItems);
+      const newest = messages
+        .map((message) => Math.floor(Date.parse(message.receivedAt) / 1000))
+        .filter((value) => Number.isFinite(value));
+      const nextSince = newest.length > 0 ? Math.max(since, ...newest) : Math.floor(context.now.getTime() / 1000);
+      return {
+        cursor: { since: nextSince },
+        facts: messages.map((message) => ({
+          dedupeKey: `mail:${message.id}`,
+          topic: "inbox",
+          title: `Mail: ${message.subject || "(no subject)"}`,
+          summary: `${message.from || "Someone"} wrote about ${message.subject || "a message with no subject"}.`,
+          rationale: "New mail arrived in a mailbox the person asked the agent to watch.",
+          evidence: [`${message.from || "Someone"}: ${message.subject || "(no subject)"} at ${message.receivedAt}.`],
+          sourceRefs: [`gmail:${message.id}`],
+          evidenceRevision: message.id,
+          scoreComponents: boundedScore({
+            value: 18,
+            timeSensitivity: 8,
+            confidence: 18,
+            actionability: 8,
+            novelty: 9,
+            personalFit: 3,
+            penalty: 0,
+          }),
+        })),
+      };
+    },
+  };
+}
+
+export interface CalendarEventFact {
+  id: string;
+  title: string;
+  start: string;
+  updated: string;
+  location: string;
+}
+
+export interface CalendarReader {
+  /** Events created or changed since `updatedMin`, newest first. */
+  changedSince(updatedMin: string, max: number): Promise<CalendarEventFact[]>;
+}
+
+/** A new or moved event on a calendar the person chose to watch. */
+export function calendarDeltaDetector(reader: CalendarReader): ProactivityDetector {
+  return {
+    id: "calendar-delta",
+    kind: "calendar",
+    cadenceMinutes: 30,
+    async poll(context) {
+      const since =
+        typeof context.cursor.since === "string"
+          ? context.cursor.since
+          : new Date(context.now.getTime() - 7 * 24 * 60 * 60_000).toISOString();
+      const events = await reader.changedSince(since, context.limits.maxItems);
+      const stamps = events.map((event) => event.updated).filter((value) => Number.isFinite(Date.parse(value)));
+      const nextSince = stamps.length > 0 ? (stamps.sort().at(-1) ?? since) : context.now.toISOString();
+      return {
+        cursor: { since: nextSince },
+        facts: events.map((event) => ({
+          dedupeKey: `event:${event.id}:${event.updated}`,
+          topic: "calendar",
+          title: `Calendar: ${event.title}`,
+          summary: `${event.title} starts ${event.start}${event.location ? ` at ${event.location}` : ""}.`,
+          rationale: "An event was created or changed on a watched calendar.",
+          evidence: [`${event.title} starts ${event.start}, updated ${event.updated}.`],
+          sourceRefs: [`calendar:${event.id}`],
+          evidenceRevision: event.updated,
+          scoreComponents: boundedScore({
+            value: 22,
+            timeSensitivity: 18,
+            confidence: 20,
+            actionability: 8,
+            novelty: 7,
+            personalFit: 3,
+            penalty: 0,
+          }),
+          urgency: "normal" as const,
+        })),
+      };
     },
   };
 }
@@ -158,20 +273,36 @@ function parseSeen(value: unknown): Record<string, number> {
   return seen;
 }
 
-export function defaultDetectors(store: ProactivityStore): readonly ProactivityDetector[] {
-  return [commitmentDueDetector(store), folderDeltaDetector()];
+export interface DetectorReaders {
+  inbox?: InboxReader;
+  calendar?: CalendarReader;
+}
+
+export function defaultDetectors(
+  store: ProactivityStore,
+  readers: DetectorReaders = {},
+): readonly ProactivityDetector[] {
+  return [
+    commitmentDueDetector(store),
+    folderDeltaDetector(),
+    ...(readers.inbox ? [inboxDeltaDetector(readers.inbox)] : []),
+    ...(readers.calendar ? [calendarDeltaDetector(readers.calendar)] : []),
+  ];
 }
 
 export interface DetectorRunnerOptions {
   store: ProactivityStore;
   detectors?: readonly ProactivityDetector[];
+  readers?: DetectorReaders;
   now?: () => Date;
 }
 
 function parseCursor(raw: string): DetectorCursor {
   try {
     const value = JSON.parse(raw || "{}");
-    return { seen: parseSeen(isDynamicRecord(value) ? value.seen : undefined) };
+    if (!isDynamicRecord(value)) return {};
+    const since = isNumber(value.since) || isString(value.since) ? value.since : undefined;
+    return { seen: parseSeen(value.seen), ...(since === undefined ? {} : { since }) };
   } catch {
     return {};
   }
@@ -196,7 +327,7 @@ export class ProactivityDetectorRunner {
 
   constructor(options: DetectorRunnerOptions) {
     this.#store = options.store;
-    this.#detectors = options.detectors ?? defaultDetectors(this.#store);
+    this.#detectors = options.detectors ?? defaultDetectors(this.#store, options.readers);
     this.#now = options.now ?? (() => new Date());
   }
 

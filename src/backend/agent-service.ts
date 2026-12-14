@@ -439,6 +439,10 @@ import type { ServerRecapPerson } from "./database/server-recap";
 import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
 import { GMAIL_MCP_URL } from "./gmail-drafts";
+
+const GOOGLE_CALENDAR_MCP_URL = "https://calendarmcp.googleapis.com/mcp/v1";
+
+import type { ProactiveSourceView, ProactivitySnapshot, SetProactivityPreferencesInput } from "@openbot/contracts/ipc";
 import { type HostMemory, lowMemoryStopText } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
@@ -457,7 +461,10 @@ import { isAnswer, MessagingThreads, toMessagingThreadFailed } from "./messaging
 import type { NearWallet } from "./near-wallet";
 import type { CustomProviderConfig } from "./opencode-config";
 import type { PasswordVault } from "./password-vault";
+import { gmailInboxReader, googleCalendarReader } from "./proactivity/google-proactivity-readers";
 import { ProactivityService } from "./proactivity/proactivity-service";
+import type { ProactivityDeliveryEvent, ProactivitySourceKind } from "./proactivity/proactivity-store";
+import { snapshotView, sourceView } from "./proactivity/proactivity-views";
 import { canConfineProcesses } from "./process-confinement";
 import {
   type AppServerNotification,
@@ -1042,7 +1049,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.memoryReviewInterval ? { interval: options.memoryReviewInterval } : {}),
       cursors: new MemoryReviewCursors(join(store.database.userDataPath, "memory-review-cursors.json")),
     });
-    this.#proactivity = new ProactivityService({ database: store.database });
+    this.#proactivity = new ProactivityService({
+      database: store.database,
+      readers: {
+        inbox: gmailInboxReader(async () =>
+          Effect.runPromise(this.#mcp.accountTokens(GMAIL_MCP_URL).pipe(Effect.catch(() => Effect.succeed([])))),
+        ),
+        calendar: googleCalendarReader(async () =>
+          Effect.runPromise(
+            this.#mcp.accountTokens(GOOGLE_CALENDAR_MCP_URL).pipe(Effect.catch(() => Effect.succeed([]))),
+          ),
+        ),
+      },
+    });
     this.#routineTimer = new RoutineTimer(
       () => [this.#routines, this.#channelRoutines, this.#proactivity, ...(options.extraRoutineSources?.() ?? [])],
       () => this.#initialized && !this.#stopping,
@@ -2884,6 +2903,61 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   pendingPrompts(): AgentRuntimePrompt[] {
     return this.#attention.pendingPrompts();
+  }
+
+  /** The proactive layer for one agent, as the renderer needs it. */
+  proactivitySnapshot(agentId: string): ProactivitySnapshot {
+    const store = this.#proactivity.store;
+    return snapshotView({
+      preferences: store.preferences(agentId),
+      candidates: store.list(agentId, undefined, 50),
+      sources: store.sources(agentId),
+      quietReasons: store.quietReasons(agentId, 10),
+      metrics: store.metrics(agentId),
+    });
+  }
+
+  setProactivityPreferences(agentId: string, patch: SetProactivityPreferencesInput): ProactivitySnapshot {
+    const store = this.#proactivity.store;
+    const { agentId: _ignored, ...changes } = patch;
+    store.setPreferences(agentId, changes);
+    return this.proactivitySnapshot(agentId);
+  }
+
+  setProactivitySourceWatch(agentId: string, sourceId: string, watching: boolean): ProactiveSourceView {
+    return sourceView(this.#proactivity.store.approveWatch(agentId, sourceId, watching));
+  }
+
+  watchProactivitySource(agentId: string, kind: string, path?: string): ProactiveSourceView {
+    const store = this.#proactivity.store;
+    const watched: ProactivitySourceKind | null =
+      kind === "inbox" ||
+      kind === "calendar" ||
+      kind === "commitment" ||
+      kind === "folder" ||
+      kind === "webhook" ||
+      kind === "custom"
+        ? kind
+        : null;
+    if (!watched) throw new Error("Unknown proactivity source kind.");
+    const existing = store.sources(agentId).find((source) => source.kind === watched);
+    const source =
+      existing ??
+      store.registerSource(agentId, {
+        kind: watched,
+        config: path === undefined ? {} : { path },
+      });
+    return sourceView(store.approveWatch(agentId, source.sourceId, true));
+  }
+
+  dismissProactiveCandidate(agentId: string, candidateId: string, snoozeUntil?: string): ProactivitySnapshot {
+    this.#proactivity.store.dismiss(agentId, candidateId, snoozeUntil);
+    return this.proactivitySnapshot(agentId);
+  }
+
+  /** Host hook: a committed proactive delivery, so a phone can be notified. */
+  onProactiveDelivery(listener: (event: ProactivityDeliveryEvent) => void): () => void {
+    return this.#proactivity.onDelivery(listener);
   }
 
   attentionQueue(
