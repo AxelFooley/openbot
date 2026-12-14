@@ -1,4 +1,10 @@
 import {
+  type FishLiveAsk,
+  type FishLiveAudio,
+  type FishLiveKeyInput,
+  type FishLiveLine,
+  type FishLiveStart,
+  type FishLiveStop,
   type GeminiLiveAsk,
   type GeminiLiveKeyInput,
   type GeminiLiveStart,
@@ -161,6 +167,7 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
     typeof input.codexLive !== "boolean" ||
     !(input.codexLiveVoice === null || isCodexLiveVoice(input.codexLiveVoice)) ||
     typeof input.geminiLive !== "boolean" ||
+    typeof input.fishLive !== "boolean" ||
     !isVoiceTurnPause(input.turnPauseMs)
   ) {
     throw new Error("Speech settings need a known model, voice, speed and pause.");
@@ -175,6 +182,7 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
     codexLive: input.codexLive,
     codexLiveVoice: input.codexLiveVoice,
     geminiLive: input.geminiLive,
+    fishLive: input.fishLive,
     turnPauseMs: input.turnPauseMs,
   };
 }
@@ -193,6 +201,71 @@ export function parseGeminiLiveStop(input: unknown): GeminiLiveStop {
 
 export function parseGeminiLiveKey(input: unknown): GeminiLiveKeyInput {
   return { key: decodeGeminiLiveVoiceKey(input) };
+}
+
+const FISH_LIVE_LIMITS = {
+  request: 20_000,
+  heardLines: 40,
+  heardLine: 4_000,
+  audioBytes: VOICE_STREAM_LIMITS.maximumChunkBytes,
+} as const;
+
+export function parseFishLiveStart(input: unknown): FishLiveStart {
+  if (!isObject(input) || !isString(input.agentId) || !input.agentId || input.agentId.length > 128)
+    throw new Error("Fish live voice needs an agent.");
+  return { agentId: input.agentId };
+}
+
+export function parseFishLiveAsk(input: unknown): FishLiveAsk {
+  if (
+    !isObject(input) ||
+    !isString(input.sessionId) ||
+    !input.sessionId ||
+    input.sessionId.length > 128 ||
+    !isString(input.callId) ||
+    !input.callId ||
+    input.callId.length > 128 ||
+    !isString(input.request) ||
+    input.request.length > FISH_LIVE_LIMITS.request ||
+    !Array.isArray(input.heard) ||
+    input.heard.length > FISH_LIVE_LIMITS.heardLines
+  )
+    throw new Error("Fish live voice needs a session, call and request.");
+  const heard = input.heard.map((entry): FishLiveLine => {
+    if (
+      !isObject(entry) ||
+      (entry.role !== "user" && entry.role !== "assistant") ||
+      !isString(entry.text) ||
+      entry.text.length > FISH_LIVE_LIMITS.heardLine
+    )
+      throw new Error("Fish live voice needs valid conversation lines.");
+    return { role: entry.role, text: entry.text };
+  });
+  return { sessionId: input.sessionId, callId: input.callId, request: input.request, heard };
+}
+
+export function parseFishLiveStop(input: unknown): FishLiveStop {
+  if (!isObject(input) || !isString(input.sessionId) || !input.sessionId || input.sessionId.length > 128)
+    throw new Error("Fish live voice needs a session.");
+  return { sessionId: input.sessionId };
+}
+
+export function parseFishLiveKey(input: unknown): FishLiveKeyInput {
+  if (!isObject(input)) throw new Error("A Fish API key is required.");
+  return { key: parseApiKey(input.key) };
+}
+
+export function parseFishLiveAudio(input: unknown): FishLiveAudio {
+  if (!isObject(input) || !isString(input.sessionId) || !input.sessionId || input.sessionId.length > 128)
+    throw new Error("Fish live voice needs a session.");
+  if (!(input.audio instanceof Uint8Array)) throw new Error("Fish live voice audio is required.");
+  if (
+    input.audio.byteLength === 0 ||
+    input.audio.byteLength % 2 !== 0 ||
+    input.audio.byteLength > FISH_LIVE_LIMITS.audioBytes
+  )
+    throw new Error("Fish live voice audio has an invalid length.");
+  return { sessionId: input.sessionId, audio: input.audio };
 }
 
 export function parseVoiceLiveStart(input: unknown): VoiceLiveStart {

@@ -72,6 +72,9 @@ import {
   type ExternalLinkBrowsers,
   type ExternalLinkFallback,
   type ExternalLinkPreference,
+  type FishLiveEvent,
+  type FishLiveSession,
+  type FishLiveStatus,
   type GeminiLiveEvent,
   type GeminiLiveSession,
   type GeminiLiveStatus,
@@ -683,6 +686,7 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
     codexLive: requiredBoolean(settings, "codexLive"),
     codexLiveVoice,
     geminiLive: requiredBoolean(settings, "geminiLive"),
+    fishLive: requiredBoolean(settings, "fishLive"),
     turnPauseMs,
   };
 }
@@ -718,6 +722,50 @@ export function decodeGeminiLiveEvent(value: unknown): GeminiLiveEvent {
     success: requiredBoolean(event, "success"),
     text: requiredString(event, "text"),
   };
+}
+
+export function decodeFishLiveStatus(value: unknown): FishLiveStatus {
+  const status = decodeRecord(value, "Fish live voice status");
+  return { available: requiredBoolean(status, "available") };
+}
+
+export function decodeFishLiveSession(value: unknown): FishLiveSession {
+  const session = decodeRecord(value, "Fish live voice session");
+  return { sessionId: requiredString(session, "sessionId") };
+}
+
+export function decodeFishLiveEvent(value: unknown): FishLiveEvent {
+  const event = decodeRecord(value, "Fish live voice event");
+  const sessionId = requiredString(event, "sessionId");
+  if (event.type === "ended") return { type: "ended", sessionId, error: nullableString(event, "error") };
+  if (event.type === "audio") return { type: "audio", sessionId, audio: requiredString(event, "audio") };
+  if (event.type === "transcript") {
+    const { role } = event;
+    if (role !== "user" && role !== "assistant") throw new Error("Invalid Fish live voice event.");
+    return {
+      type: "transcript",
+      sessionId,
+      role,
+      text: requiredString(event, "text"),
+      final: requiredBoolean(event, "final"),
+    };
+  }
+  if (event.type === "state") {
+    const { state } = event;
+    if (!isOneOf(["listening", "thinking", "speaking"] as const, state))
+      throw new Error("Invalid Fish live voice event.");
+    return { type: "state", sessionId, state };
+  }
+  if (event.type === "answer") {
+    return {
+      type: "answer",
+      sessionId,
+      callId: requiredString(event, "callId"),
+      success: requiredBoolean(event, "success"),
+      text: requiredString(event, "text"),
+    };
+  }
+  throw new Error("Invalid Fish live voice event.");
 }
 
 export function decodeVoiceLiveEvent(value: unknown): VoiceLiveEvent {

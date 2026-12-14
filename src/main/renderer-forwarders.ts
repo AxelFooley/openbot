@@ -10,6 +10,7 @@ import {
   type ClientAgentSummary,
   type ConversationSnapshot,
   decodeChannelSummaries,
+  type FishLiveEvent,
   type GeminiLiveEvent,
   type HiddenAgentsSnapshot,
   IPC_ENDPOINTS,
@@ -717,6 +718,11 @@ export function createRendererForwarders({
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.voice.geminiLiveEvent, event);
   }
 
+  function forwardFishLiveEvent(event: FishLiveEvent, memberId: string | null = null): void {
+    if (memberId !== null) return;
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.voice.fishLiveEvent, event);
+  }
+
   function forwardProviderRuntimeStatus(snapshot: import("@openbot/contracts/ipc").ProviderRuntimeSnapshot): void {
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.providerRuntimes.event, snapshot);
   }
@@ -843,6 +849,7 @@ export function createRendererForwarders({
     forwardVoiceStreamTranscript,
     forwardVoiceLiveEvent,
     forwardGeminiLiveEvent,
+    forwardFishLiveEvent,
     forwardSpeechModelStatus,
     forwardVoiceServerSettings,
     forwardProviderRuntimeStatus,

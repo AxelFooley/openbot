@@ -14,6 +14,11 @@ import { describe, expect, it, vi } from "vitest";
 import { agentRequest, agentScope, parseAgentId } from "./agent-inputs";
 import { eventPayloadHandler, handler, payloadHandler, registerIpcGroup } from "./define-ipc-group";
 import {
+  parseFishLiveAsk,
+  parseFishLiveAudio,
+  parseFishLiveKey,
+  parseFishLiveStart,
+  parseFishLiveStop,
   parseGeminiLiveAsk,
   parseGeminiLiveKey,
   parseGeminiLiveStart,
@@ -113,6 +118,13 @@ function registerVoice(
     })),
     askGeminiLive: payloadHandler(parseGeminiLiveAsk, () => undefined),
     stopGeminiLive: payloadHandler(parseGeminiLiveStop, () => undefined),
+    getFishLiveStatus: payloadHandler(agentScope, () => ({ available: false })),
+    setFishLiveKey: payloadHandler(agentRequest(parseFishLiveKey), () => ({ available: true })),
+    startFishLive: payloadHandler(agentRequest(parseFishLiveStart), () => ({ sessionId: "fish-1" })),
+    askFishLive: payloadHandler(parseFishLiveAsk, () => undefined),
+    stopFishLive: payloadHandler(parseFishLiveStop, () => undefined),
+    appendFishLiveAudio: payloadHandler(parseFishLiveAudio, () => undefined),
+    cancelFishLive: payloadHandler(parseFishLiveStop, () => undefined),
   });
 }
 

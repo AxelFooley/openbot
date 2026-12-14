@@ -43,6 +43,7 @@ export class SpeechPreferenceStore {
                 codexLive: parsed.codexLive === true,
                 codexLiveVoice: isCodexLiveVoice(parsed.codexLiveVoice) ? parsed.codexLiveVoice : null,
                 geminiLive: parsed.geminiLive === true,
+                fishLive: parsed.fishLive === true,
                 turnPauseMs: isVoiceTurnPause(parsed.turnPauseMs)
                   ? parsed.turnPauseMs
                   : DEFAULT_SPEECH_SETTINGS.turnPauseMs,
@@ -72,6 +73,7 @@ export class SpeechPreferenceStore {
       codexLive: input.codexLive,
       codexLiveVoice: input.codexLiveVoice,
       geminiLive: input.geminiLive,
+      fishLive: input.fishLive,
       turnPauseMs: input.turnPauseMs,
     };
     yield* this.#writes.withPermit(

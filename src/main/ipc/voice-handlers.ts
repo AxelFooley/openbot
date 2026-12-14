@@ -1,5 +1,7 @@
 import type {
   DraftAttachment,
+  FishLiveSession,
+  FishLiveStatus,
   GeminiLiveEvent,
   GeminiLiveSession,
   GeminiLiveStatus,
@@ -36,6 +38,7 @@ import { sourceText } from "@openbot/i18n/source";
 import type { WebContents } from "electron";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import type { FishLiveHost } from "../fish-live-host";
 import { liveVoiceOf } from "../live-voice-choice";
 import { acceptEmpty } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
@@ -49,6 +52,11 @@ import { eventPayloadHandler, handler, type IpcGroupHandlers, payloadHandler } f
 import { routeToServer } from "./route-to-server";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 import {
+  parseFishLiveAsk,
+  parseFishLiveAudio,
+  parseFishLiveKey,
+  parseFishLiveStart,
+  parseFishLiveStop,
   parseGeminiLiveAsk,
   parseGeminiLiveKey,
   parseGeminiLiveStart,
@@ -78,6 +86,7 @@ export interface VoiceIpcDependencies {
   forwardLiveEvent(event: VoiceLiveEvent): void;
   geminiLive: TeamApiGeminiLiveVoice;
   forwardGeminiLiveEvent(event: GeminiLiveEvent): void;
+  fishLive: FishLiveHost;
 }
 
 function ownedSessions(stop: (sessionId: string) => Promise<void>) {
@@ -119,7 +128,10 @@ export function voiceIpcHandlers({
   forwardLiveEvent,
   geminiLive,
   forwardGeminiLiveEvent,
+  fishLive,
 }: VoiceIpcDependencies): Pick<IpcGroupHandlers, "voice"> {
+  const stopFish = (sessionId: string): Promise<void> => runCauseEffect(fishLive.stop(sessionId, null));
+  const fishOwners = ownedSessions(stopFish);
   const remoteGeminiSessions = new Map<string, string>();
   const stopGemini = (sessionId: string): Promise<void> => {
     const serverId = remoteGeminiSessions.get(sessionId);
@@ -369,6 +381,55 @@ export function voiceIpcHandlers({
         geminiOwners.forget(sender, sessionId);
         return stopGemini(sessionId);
       }),
+      getFishLiveStatus: scopedQueryHandler<FishLiveStatus>({
+        local: () => ({ available: fishLive.available() }),
+        remote: () => {
+          throw new Error(sourceText("error.voice.fishLive.remoteUnsupported"));
+        },
+      }),
+      setFishLiveKey: scopedHandler(parseFishLiveKey, {
+        local: async ({ key }): Promise<FishLiveStatus> => {
+          await runCauseEffect(fishLive.setKey(key));
+          return { available: fishLive.available() };
+        },
+        remote: () => {
+          throw new Error(sourceText("error.voice.fishLive.remoteUnsupported"));
+        },
+      }),
+      startFishLive: eventPayloadHandler(
+        agentRequest(parseFishLiveStart),
+        async (event, { serverId, payload: { agentId } }): Promise<FishLiveSession> => {
+          if (!speech.getSettings().fishLive) throw new Error(sourceText("error.voice.fishLive.off"));
+          const session = await routeToServer(serverId, {
+            local: () => runCauseEffect(fishLive.start(agentId, null)),
+            remote: () => {
+              throw new Error(sourceText("error.voice.fishLive.remoteUnsupported"));
+            },
+          });
+          if (event.sender.isDestroyed()) {
+            await stopFish(session.sessionId);
+            throw new Error(sourceText("error.voice.live.disconnected"));
+          }
+          fishOwners.watch(event.sender, session.sessionId);
+          return session;
+        },
+      ),
+      askFishLive: payloadHandler(
+        parseFishLiveAsk,
+        (input): Promise<void> => runCauseEffect(fishLive.ask(input, null)),
+      ),
+      stopFishLive: eventPayloadHandler(parseFishLiveStop, ({ sender }, { sessionId }): Promise<void> => {
+        fishOwners.forget(sender, sessionId);
+        return stopFish(sessionId);
+      }),
+      appendFishLiveAudio: payloadHandler(
+        parseFishLiveAudio,
+        (input): Promise<void> => runCauseEffect(fishLive.appendAudio(input, null)),
+      ),
+      cancelFishLive: payloadHandler(
+        parseFishLiveStop,
+        ({ sessionId }): Promise<void> => runCauseEffect(fishLive.cancel(sessionId, null)),
+      ),
     },
   };
 }

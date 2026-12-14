@@ -574,6 +574,7 @@ const {
   forwardVoiceStreamTranscript,
   forwardVoiceLiveEvent,
   forwardGeminiLiveEvent,
+  forwardFishLiveEvent,
   forwardSpeechModelStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
@@ -925,6 +926,7 @@ function registerIpcHandlers({
   speech,
   voiceServer,
   geminiLive,
+  fishLive,
   dynamicIsland,
   agentDock,
   screenAsk,
@@ -1041,6 +1043,7 @@ function registerIpcHandlers({
       forwardLiveEvent: forwardVoiceLiveEvent,
       geminiLive,
       forwardGeminiLiveEvent,
+      fishLive,
     }),
     ...accountIpcHandlers({
       centralAuth,
@@ -1861,6 +1864,7 @@ if (!hasSingleInstanceLock) {
       service.on("contextCompaction", (report) => built.analytics.handleContextCompaction(report));
       service.on("liveVoice", forwardVoiceLiveEvent);
       service.on("geminiLive", forwardGeminiLiveEvent);
+      service.on("fishLive", forwardFishLiveEvent);
       built.browser.onSiteVisited((visit) => built.analytics.handleSiteVisit(visit));
       sidebarLayout.on("changed", (layout) => forwardAgentEvent("local", { type: "sidebar-layout-changed", layout }));
       built.sidebarPins.subscribe((key) => {
