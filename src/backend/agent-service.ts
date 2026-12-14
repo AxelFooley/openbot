@@ -325,6 +325,7 @@ import {
   type McpServerOwnerHooks,
   OpenBotToolRouter,
 } from "./agent/openbot-tool-router";
+import type { PersonalInitiative } from "./agent/personal-initiative";
 import { PlanContinuation } from "./agent/plan-continuation";
 import { ProfileClients } from "./agent/profile-clients";
 import {
@@ -542,6 +543,12 @@ interface AgentServiceEvents {
 export interface AgentServiceOptions {
   store: AgentStore;
   mailbox: MailboxStore;
+  personalInitiative?:
+    | {
+        engine: PersonalInitiative;
+        allows: (agentId: string, senderId: string) => boolean;
+      }
+    | undefined;
   browser: AgentBrowserHost;
   requestTimeoutMs?: number;
   contextCompactionTimeoutMs?: number;
@@ -811,11 +818,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #planContinuation = new PlanContinuation({ limit: 30 });
   readonly #poolReads = new Map<AgentProvider, number>();
   readonly #poolReading = new Set<AgentProvider>();
+  readonly #personalInitiative: AgentServiceOptions["personalInitiative"];
   #initialized = false;
   #stopping = false;
 
   constructor(options: AgentServiceOptions) {
     super();
+    this.#personalInitiative = options.personalInitiative;
     this.#clientComputer = options.clientComputer ?? null;
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#sharedInstructions = options.sharedInstructions;
@@ -5566,6 +5575,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #appendSystemMessage(agentId: string, message: ConversationMessage, eventType: string): void {
     const database = this.#store.database;
     this.#conversation.withConversationTransaction(agentId, ({ threadId, snapshot }) => {
+      if (snapshot.messages.some((item) => item.id === message.id)) return { result: undefined, snapshot };
       snapshot.messages.push(message);
       sortConversationMessages(snapshot.messages);
       snapshot.revision = database.appendConversationMessage({
@@ -8311,6 +8321,23 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
     const receipt = yield* this.#sendMessageOnce(input, sender, timezone);
     if (fromChrome) this.#noteFromChrome(receipt.deliveries.map((delivery) => delivery.id));
+    const initiative = this.#personalInitiative;
+    if (initiative && sender && !input.taskId && initiative.allows(input.agentId, sender.id)) {
+      const allowed = () =>
+        !this.#stopping &&
+        !this.#removal.deleting().has(input.agentId) &&
+        this.#store.get(input.agentId) !== undefined &&
+        initiative.allows(input.agentId, sender.id);
+      yield* Effect.promise(() =>
+        initiative.engine.observe({
+          owner: JSON.stringify([sender.id, input.agentId]),
+          text: redactText(this.#mcp.redact(input.text)).slice(0, 512),
+          timezone,
+          allowed,
+          publish: (message) => this.#appendSystemMessage(input.agentId, message, "thread.personal-initiative"),
+        }),
+      ).pipe(Effect.forkIn(this.#scope));
+    }
     return receipt;
   }).bind(this);
 
