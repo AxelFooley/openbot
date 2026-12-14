@@ -396,6 +396,7 @@ import {
   decodePasswordManagerResponse,
   decodePasswordManagerResponses,
 } from "./password-manager-decoding";
+import { decodeProactiveSourceView, decodeProactivitySnapshot } from "./proactivity-decoding";
 import { decodeProviderRuntimeSnapshot } from "./provider-runtime";
 import {
   decodeRoutineResultDeliveries,
@@ -1076,6 +1077,13 @@ const openbotApi: OpenBotDesktopApi = {
     builderOpen: decodeWorkflowBuilderSession,
     builderSend: decodeAgentTask,
     builderRuntime: decodeWorkflowBuilderSession,
+  }),
+  proactivity: bridgeGroup(IPC_ENDPOINTS.proactivity, {
+    snapshot: decodeProactivitySnapshot,
+    setPreferences: decodeProactivitySnapshot,
+    setSourceWatch: decodeProactiveSourceView,
+    watchSource: decodeProactiveSourceView,
+    dismiss: decodeProactivitySnapshot,
   }),
   crm: bridgeGroup(IPC_ENDPOINTS.crm, {
     overview: decodeCrmOverview,

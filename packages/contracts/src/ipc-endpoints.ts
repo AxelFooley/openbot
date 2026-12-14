@@ -597,6 +597,14 @@ import type {
   OnePasswordHostConnectInput,
 } from "./ipc-onepassword-connector";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
+import type {
+  DismissProactiveCandidateInput,
+  ProactiveSourceView,
+  ProactivitySnapshot,
+  SetProactivityPreferencesInput,
+  SetProactivitySourceWatchInput,
+  WatchProactivitySourceInput,
+} from "./ipc-proactivity";
 import type { PromptCacheTtl, PromptCacheTtlSetting } from "./ipc-prompt-cache";
 import type { PromptSuggestionsSetting } from "./ipc-prompt-suggestions";
 import type {
@@ -2010,6 +2018,15 @@ export const IPC_ENDPOINTS = {
       "workflows:builder-runtime",
     ),
   },
+  proactivity: {
+    snapshot: scopedRequest<string, ProactivitySnapshot>()("proactivity:snapshot"),
+    setPreferences: scopedRequest<SetProactivityPreferencesInput, ProactivitySnapshot>()("proactivity:set-preferences"),
+    setSourceWatch: scopedRequest<SetProactivitySourceWatchInput, ProactiveSourceView>()(
+      "proactivity:set-source-watch",
+    ),
+    watchSource: scopedRequest<WatchProactivitySourceInput, ProactiveSourceView>()("proactivity:watch-source"),
+    dismiss: scopedRequest<DismissProactiveCandidateInput, ProactivitySnapshot>()("proactivity:dismiss"),
+  },
   crm: {
     overview: scopedQuery<CrmOverview>()("crm:overview"),
     customers: scopedRequest<CrmCustomerPageInput, CrmCustomerPage>()("crm:customers"),
@@ -2443,6 +2460,7 @@ export const IPC_GROUP_PATHS = {
   hostedSites: "hostedSites",
   routineFeed: "routineFeed",
   workflows: "workflows",
+  proactivity: "proactivity",
   crm: "crm",
   email: "email",
   routineResults: "routineResults",
