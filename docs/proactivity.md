@@ -28,17 +28,29 @@ Default preferences:
 | Minimum score | 55 |
 | Urgent score | 85 |
 | Topic cooldown | 72 hours after delivery or dismissal |
+| Editions per hour | 1 |
+| Editions per week | 8 |
+| Exploration rate | 0.05 per edition, at most one a day |
 
-An urgent candidate at or above the urgent score can bypass quiet hours and the ordinary daily budget.
-It cannot bypass the enabled check, expiry, evidence freshness, topic mute or the hard daily cap.
+An urgent candidate at or above the urgent score can bypass quiet hours, the hourly and weekly caps,
+and the ordinary daily budget. It cannot bypass the enabled check, expiry, evidence freshness, topic
+mute or the hard daily cap.
 
 Evidence must be checked within 24 hours for a normal candidate and 2 hours for an urgent candidate.
 The claim result lists stale candidates under `needsRecheck`. The agent must check the source again and
 call `proactivity_recheck_candidate` before those candidates can be claimed.
 
 Feedback changes later decisions. `never` suppresses a topic until a later `more` feedback record.
-`less` raises that topic's threshold by 10 points for 30 days. Dismissal suppresses the same evidence
-revision unless a later proposal has a new revision or a score at least 15 points higher.
+Each `less` record from the last 30 days raises that topic's threshold by 10 points, each `acted`
+record from the last 90 days lowers it by 8, and a fatigue penalty of 8 points per delivery above half
+the weekly budget applies to every topic. The threshold is clamped to 30-95, so one bad week cannot
+mute a topic forever. Dismissal suppresses the same evidence revision unless a later proposal has a
+new revision or a score at least 15 points higher.
+
+A candidate below its threshold stays `ready` and waits for the gate; it is not suppressed when it is
+proposed, because a later `acted` on the same topic can lower the bar. With `explorationRate` above
+zero, one edition a day may include a single below-threshold candidate from a topic that has never
+been delivered, labelled in the claim result under `exploredCandidateIds`.
 
 ## Tools
 
@@ -52,8 +64,49 @@ A coordinator routine claims an edition, sends one bundled chat message if the r
 then confirms delivery. A `quiet` result means send nothing and end the routine with
 `routine_no_update`. Claims that are not confirmed return to `ready` after 30 minutes.
 
+Every claim returns `reason`. A quiet one names the budget or window that stopped it (`quiet-hours`,
+`hourly-budget`, `weekly-budget`, `daily-budget`, `topic-cooldown`, `nothing-ready`, `needs-recheck`),
+and the same reason is stored once per half hour in `proactivity_editions`, so a person can read why
+the agent was silent. `proactivity_events` is the append-only decision log: proposed, suppressed,
+claimed, delivered, snoozed, dismissed, acted, exploration and budget-blocked rows, each with the
+candidate or edition it belongs to.
+
 These tools never contact a third party, spend money, delete data or change an external account.
 Prepared work stays reversible. Existing approval rules still govern every external action.
+
+## Watched sources
+
+Discovery can run on the host instead of inside a routine. A source is registered disabled and is
+polled only after a person approves the watch in that agent's own chat:
+
+- `proactivity_watch_source` registers and approves one source, or revokes it on the next call.
+- `proactivity_unwatch_source` revokes a watch.
+- `proactivity_list_sources` shows each source with its approval, last poll and last read error.
+
+A detector reads one source with a cursor and returns facts. It cannot send, post, pay or change an
+external system. A poll that finds nothing new makes no candidate, and a read error is recorded on the
+source without stopping the run. Built-in detectors today are `commitment-due` and `folder-delta`.
+
+## Push
+
+`pushAllowed` is the narrowest rule in the product: push is on, the candidate is at or above
+`pushMinScore` (default 85), it is inside the wake window unless urgent, and no push went out in the
+last hour. `proactivity_confirm_delivery` records an event, and the host's `onDeliver` hook is where a
+push transport binds. Delivery of a proactive message itself still rides the coordinator routine's
+chat message.
+
+## Dedupe across agents
+
+A candidate with a `clusterKey` is suppressed as `cluster-overlap` when any other agent on this
+install delivered the same cluster in the last 7 days. A candidate whose `evidenceHash` was already
+delivered by this agent in the last 30 days is suppressed as `duplicate-evidence`. Both rows stay in
+the store with their reason, so the person can see why nothing new arrived.
+
+## Metrics
+
+`proactivity_metrics` returns delivered, acted, dismissed, ignored, editions, quiet editions and
+`precision` (acted divided by delivered). After 72 hours a delivery nobody opened or acted on is
+recorded once as `ignored`, which keeps precision honest rather than counting messages sent.
 
 ## Scheduler
 

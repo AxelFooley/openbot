@@ -84,7 +84,7 @@ const weak = service.store.propose(
     },
   }),
 );
-check("weak suppressed", weak.status === "suppressed" && weak.suppressionReason === "below-threshold", weak.status);
+check("weak candidate waits for the gate", weak.status === "ready", weak.status);
 
 const edition = service.store.claimEdition(agentId);
 check("edition claimed", edition.status === "claimed" && edition.candidates.length === 1, edition.reason);

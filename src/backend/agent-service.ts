@@ -2900,6 +2900,22 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       latestReply: (agentId, threadId) => database.readConversationRuntime(agentId, threadId).latestMessage,
       turnAttachments: (agentId, threadId, turnId, limit) =>
         database.readTurnMessagesOfItemType(agentId, threadId, turnId, AGENT_ATTACHMENT_ITEM_TYPE, limit),
+      proactive: (agentId) => {
+        const since = Date.now() - 72 * 60 * 60_000;
+        return this.#proactivity.store
+          .list(agentId, "delivered", 20)
+          .filter((candidate) => candidate.actedAt === null)
+          .filter((candidate) => {
+            const deliveredAt = Date.parse(candidate.deliveredAt ?? candidate.updatedAt);
+            return Number.isFinite(deliveredAt) && deliveredAt >= since;
+          })
+          .map((candidate) => ({
+            candidateId: candidate.candidateId,
+            title: candidate.title,
+            summary: candidate.summary,
+            updatedAt: candidate.deliveredAt ?? candidate.updatedAt,
+          }));
+      },
     });
   }
 

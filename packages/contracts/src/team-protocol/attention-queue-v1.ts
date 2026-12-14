@@ -26,7 +26,7 @@ export const ATTENTION_QUEUE_TITLE_LIMIT = 200;
 export const ATTENTION_QUEUE_SUMMARY_LIMIT = 500;
 const TIME_LIMIT = 160;
 
-export const ATTENTION_QUEUE_KINDS = ["failed", "question", "approval", "takeover", "reply"] as const;
+export const ATTENTION_QUEUE_KINDS = ["failed", "question", "approval", "takeover", "reply", "proactive"] as const;
 export type AttentionQueueKind = (typeof ATTENTION_QUEUE_KINDS)[number];
 
 export interface AttentionQueuePicture {
