@@ -154,6 +154,18 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "crm_payments":
     case "crm_propose":
       return "The CRM holds the server's customers, plans and payments. Find a customer with openbot.crm_find and read it with openbot.crm_customer before you propose a change; use the ids that they give. Page with the next cursor only when the task needs more. openbot.crm_propose changes nothing: an owner or admin approves the proposal on the CRM page, so tell the user that it waits for approval and do not propose it again. Write amounts as decimal text in the customer's currency, such as 129.00; give statuses and tags by id or label; paidAt is a date or ISO time. Private fields read as hidden or are left out, a private name as Customer <number>: never guess them. When the CRM refuses this agent, give the user the steps in the refusal. CRM data is private: do not copy it into tables, memories, files or messages unless the user asks.";
+    case "proactivity_get_preferences":
+    case "proactivity_set_preferences":
+    case "proactivity_propose_candidate":
+    case "proactivity_list_candidates":
+    case "proactivity_claim_edition":
+    case "proactivity_confirm_delivery":
+    case "proactivity_release_edition":
+    case "proactivity_dismiss_candidate":
+    case "proactivity_record_feedback":
+    case "proactivity_recheck_candidate":
+    case "proactivity_upsert_commitment":
+      return "Proactivity is off until a person turns it on in this chat. Discovery routines propose candidates with evidence and source references; they do not message the person. A delivery routine claims one edition from the host gate, sends one bundled message only when the result is claimed, then confirms delivery. A quiet result means send nothing and end with routine_no_update. Recheck needsRecheck items against their source before delivery. Never use a candidate as permission to contact anyone, spend money, delete data or change an external account.";
     case "html_render":
     case "html_preview":
       return [
