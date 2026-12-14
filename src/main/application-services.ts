@@ -301,6 +301,8 @@ import {
   type ExternalLinkPreferenceStore,
 } from "./external-link-opener";
 import { feedbackFacts, feedbackSender } from "./feedback";
+import { fishLiveHost, type FishLiveHost } from "./fish-live-host";
+import { fishLiveKeySource } from "./fish-live-key";
 import { geminiLiveHost } from "./gemini-live-host";
 import { githubAppConfig } from "./github-connector-config";
 import { GitHubConnectorService } from "./github-connector-service";
@@ -930,6 +932,7 @@ export interface ApplicationServices {
   speech: VoiceSpeechService;
   voiceServer: VoiceServerService;
   geminiLive: TeamApiGeminiLiveVoice;
+  fishLive: FishLiveHost;
   dynamicIsland: DynamicIslandWindowController;
   agentDock: AgentDockWindowController;
   screenAsk: ScreenAskWindowController;
@@ -2606,6 +2609,11 @@ export async function createApplicationServices({
     cipher: secretCipher,
   });
   await runCauseEffect(geminiLiveKeys.load());
+  const fishLiveKeys = new VoiceApiKeyStore({
+    path: join(app.getPath("userData"), "fish-live-key.json"),
+    cipher: secretCipher,
+  });
+  await runCauseEffect(fishLiveKeys.load());
   const service: AgentService = new AgentService({
     store,
     mailbox,
@@ -2801,6 +2809,7 @@ export async function createApplicationServices({
     reviewSkills: (agentId) => skills.listInstalledForChatTags(agentId),
     geminiLiveKey: () => geminiLiveKeys.get(),
     geminiLiveFetch: (input, init) => net.fetch(input, init),
+    fishLiveKey: fishLiveKeySource(fishLiveKeys),
     reviewSkillsFull: (agentId) =>
       skills.lockedSkillIds(agentId).pipe(Effect.map((ids) => ids.length >= INPUT_LIMITS.agentSkills)),
     routineFlowTools: () => routineFlowRuntime,
@@ -3962,6 +3971,7 @@ export async function createApplicationServices({
   let liveActivityOverSocket: (push: LiveActivityRelayPush) => Effect.Effect<HostLiveActivityResult | null> = () =>
     Effect.succeed(null);
   const geminiLive = geminiLiveHost(service, geminiLiveKeys);
+  const fishLive = fishLiveHost(service, fishLiveKeys);
   const host = new HostService({
     defaultServerDeleted,
     watchRelay,
@@ -5487,6 +5497,7 @@ export async function createApplicationServices({
     speech,
     voiceServer,
     geminiLive,
+    fishLive,
     dynamicIsland,
     agentDock,
     screenAsk,

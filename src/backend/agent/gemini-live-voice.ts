@@ -35,7 +35,7 @@ const SUMMARY_RULES =
   "Use only facts from the answer, and never add or change one. " +
   "Use plain sentences without links, lists, formatting or code. " +
   "End with one sentence that says that the full answer is in the chat. ";
-const RELAY_INSTRUCTIONS =
+export const RELAY_INSTRUCTIONS =
   "You relay requests. For every user request, call ask_agent exactly once with the user's complete request " +
   "in the user's own words, as you heard them. Do not shorten or summarize it, and add no question of your own. " +
   "Never answer on your own. After the call, say nothing until its result comes, unless the user speaks again. " +
@@ -347,7 +347,7 @@ function heardLines(lines: readonly GeminiLiveLine[]): GeminiLiveLine[] {
     .slice(-HEARD_LINE_LIMIT);
 }
 
-function toolText(reply: LiveVoiceReply): string {
+export function toolText(reply: LiveVoiceReply): string {
   if (reply.success && Buffer.byteLength(reply.text) > RELAY_VERBATIM_BYTES)
     return `${LONG_ANSWER_MARK}\n${reply.text}`;
   return (reply.success && speechTextFromMarkdown(reply.text)) || reply.text;
