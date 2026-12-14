@@ -457,6 +457,7 @@ import { isAnswer, MessagingThreads, toMessagingThreadFailed } from "./messaging
 import type { NearWallet } from "./near-wallet";
 import type { CustomProviderConfig } from "./opencode-config";
 import type { PasswordVault } from "./password-vault";
+import { ProactivityService } from "./proactivity/proactivity-service";
 import { canConfineProcesses } from "./process-confinement";
 import {
   type AppServerNotification,
@@ -742,6 +743,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #tables: AgentTables | null;
   readonly #routines: RoutineScheduler;
   readonly #routineTimer: RoutineTimer;
+  readonly #proactivity: ProactivityService;
   readonly #channelRoutines: ChannelRoutineScheduler;
   readonly #channelRequestReturns: ChannelRequestReturns;
   readonly routineRecords: RoutineRecords;
@@ -1040,8 +1042,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.memoryReviewInterval ? { interval: options.memoryReviewInterval } : {}),
       cursors: new MemoryReviewCursors(join(store.database.userDataPath, "memory-review-cursors.json")),
     });
+    this.#proactivity = new ProactivityService({ database: store.database });
     this.#routineTimer = new RoutineTimer(
-      () => [this.#routines, this.#channelRoutines, ...(options.extraRoutineSources?.() ?? [])],
+      () => [this.#routines, this.#channelRoutines, this.#proactivity, ...(options.extraRoutineSources?.() ?? [])],
       () => this.#initialized && !this.#stopping,
       (code, error) => this.#emitError(code, error),
       this.#forkRoutineRun,
@@ -2571,6 +2574,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.clientComputer === undefined ? {} : { clientComputer: options.clientComputer }),
       fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
       ...(options.crm === undefined ? {} : { crm: options.crm }),
+      proactivity: () => this.#proactivity,
       ...(options.crmAgentVisibleToMembers === undefined
         ? {}
         : { crmAgentVisibleToMembers: options.crmAgentVisibleToMembers }),

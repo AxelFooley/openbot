@@ -167,6 +167,7 @@ import {
   writeHealthToolSchema,
 } from "../openbot-tools";
 import { PASSWORD_MANAGER_BRANDS } from "../password-vault";
+import type { ProactivityService } from "../proactivity/proactivity-service";
 import {
   type AppServerRequest,
   type DynamicToolCallParams,
@@ -289,6 +290,7 @@ import {
   requireRunnableChange,
   requireRunnableProvider,
 } from "./model-tools";
+import { handleProactivityTool, PROACTIVITY_TOOL_NAMES } from "./proactivity-tool";
 import {
   createAgentToolSchema,
   listModelsToolSchema,
@@ -620,6 +622,7 @@ export interface OpenBotToolRouterOptions {
   browserProfiles?: (() => AgentBrowserProfiles | null) | undefined;
   agentFolders?: (() => AgentFolderGrants | null) | undefined;
   crm?: (() => CrmHandle | null) | undefined;
+  proactivity?: (() => ProactivityService | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
@@ -748,6 +751,7 @@ export class OpenBotToolRouter {
   readonly #browserProfiles: () => AgentBrowserProfiles | null;
   readonly #agentFolders: () => AgentFolderGrants | null;
   readonly #crm: () => CrmHandle | null;
+  readonly #proactivity: () => ProactivityService | null;
   readonly #crmAgentVisibleToMembers: (agentId: string) => boolean;
   readonly #personCanAdminister: (personId: string) => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
@@ -826,6 +830,7 @@ export class OpenBotToolRouter {
     this.#browserProfiles = options.browserProfiles ?? (() => null);
     this.#agentFolders = options.agentFolders ?? (() => null);
     this.#crm = options.crm ?? (() => null);
+    this.#proactivity = options.proactivity ?? (() => null);
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
@@ -2988,6 +2993,25 @@ export class OpenBotToolRouter {
         (text) => this.#hooks.redactMcp(text),
       );
       if (crmResult) return crmResult;
+    }
+
+    if (PROACTIVITY_TOOL_NAMES.has(params.tool)) {
+      if (this.#fromRemoteMember(senderAgentId, params.turnId))
+        return openBotToolFailure("A team member's message cannot use proactivity.");
+      if (
+        this.#messaging.store.linkForThread(executionThreadId) ||
+        this.#channels.store.channelForThread(executionThreadId)
+      )
+        return openBotToolFailure("Proactivity does not work in an external chat or a channel.");
+      const proactivityResult = yield* handleProactivityTool(
+        params.tool,
+        params.arguments,
+        this.#proactivity(),
+        senderAgentId,
+        this.#requestedInPersonChat(senderAgentId, params.turnId, executionThreadId),
+        (text) => this.#hooks.redactMcp(text),
+      );
+      if (proactivityResult) return proactivityResult;
     }
 
     if (params.tool === WORKFLOW_ANSWER_TOOL)
