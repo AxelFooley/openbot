@@ -757,6 +757,14 @@ import type {
 import type { RetryTurnInput } from "./ipc-turn-retry";
 import type { VaultImportResult, VaultSaveInput, VaultSecretRequest, VaultState, VaultTwoStepCodes } from "./ipc-vault";
 import type {
+  FishLiveAsk,
+  FishLiveAudio,
+  FishLiveEvent,
+  FishLiveKeyInput,
+  FishLiveSession,
+  FishLiveStart,
+  FishLiveStatus,
+  FishLiveStop,
   GeminiLiveAsk,
   GeminiLiveEvent,
   GeminiLiveKeyInput,
@@ -1074,6 +1082,14 @@ export const IPC_ENDPOINTS = {
     askGeminiLive: request<GeminiLiveAsk, void>()("voice:ask-gemini-live"),
     stopGeminiLive: request<GeminiLiveStop, void>()("voice:stop-gemini-live"),
     geminiLiveEvent: event<GeminiLiveEvent>()("voice:gemini-live-event"),
+    getFishLiveStatus: scopedQuery<FishLiveStatus>()("voice:get-fish-live-status"),
+    setFishLiveKey: scopedRequest<FishLiveKeyInput, FishLiveStatus>()("voice:set-fish-live-key"),
+    startFishLive: scopedRequest<FishLiveStart, FishLiveSession>()("voice:start-fish-live"),
+    askFishLive: request<FishLiveAsk, void>()("voice:ask-fish-live"),
+    stopFishLive: request<FishLiveStop, void>()("voice:stop-fish-live"),
+    appendFishLiveAudio: request<FishLiveAudio, void>()("voice:append-fish-live-audio"),
+    cancelFishLive: request<FishLiveStop, void>()("voice:cancel-fish-live"),
+    fishLiveEvent: event<FishLiveEvent>()("voice:fish-live-event"),
   },
   dynamicIsland: {
     getPreference: request<undefined, DynamicIslandPreference>()("dynamic-island:get-preference"),

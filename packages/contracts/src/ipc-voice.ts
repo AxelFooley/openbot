@@ -568,6 +568,7 @@ export interface SpeechSettings {
   codexLive: boolean;
   codexLiveVoice: CodexLiveVoice | null;
   geminiLive: boolean;
+  fishLive: boolean;
   turnPauseMs: VoiceTurnPause;
 }
 
@@ -581,6 +582,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   codexLive: false,
   codexLiveVoice: null,
   geminiLive: false,
+  fishLive: false,
   turnPauseMs: 1_500,
 };
 
@@ -672,6 +674,54 @@ export interface GeminiLiveStop {
 }
 
 export type GeminiLiveEvent =
+  | { type: "answer"; sessionId: string; callId: string; success: boolean; text: string }
+  | { type: "ended"; sessionId: string; error: string | null };
+
+export const FISH_LIVE_PROVIDER_NAME = "Fish Audio";
+
+export interface FishLiveStatus {
+  available: boolean;
+}
+
+export interface FishLiveKeyInput {
+  key: string | null;
+}
+
+export interface FishLiveStart {
+  agentId: string;
+}
+
+export interface FishLiveSession {
+  sessionId: string;
+}
+
+export interface FishLiveLine {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface FishLiveAsk {
+  sessionId: string;
+  callId: string;
+  request: string;
+  heard: FishLiveLine[];
+}
+
+export interface FishLiveStop {
+  sessionId: string;
+}
+
+export interface FishLiveAudio {
+  sessionId: string;
+  audio: Uint8Array;
+}
+
+export type FishLiveState = "listening" | "thinking" | "speaking";
+
+export type FishLiveEvent =
+  | { type: "audio"; sessionId: string; audio: string }
+  | { type: "transcript"; sessionId: string; role: "user" | "assistant"; text: string; final: boolean }
+  | { type: "state"; sessionId: string; state: FishLiveState }
   | { type: "answer"; sessionId: string; callId: string; success: boolean; text: string }
   | { type: "ended"; sessionId: string; error: string | null };
 
