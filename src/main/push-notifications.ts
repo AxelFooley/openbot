@@ -271,6 +271,45 @@ export class PushNotificationService {
     this.#save();
   }
 
+  /**
+   * Push one proactive candidate to every phone that asked for full notifications. The host gate has
+   * already decided the candidate is worth the interruption; this only honors the person's push
+   * settings, mute and token, and never throws into the delivery path.
+   */
+  notifyProactive(input: { agentId: string; threadId: string | null; title: string; body: string }): number {
+    if (!this.#running) return 0;
+    const now = this.#now();
+    const agent = this.#options.agents.listAgents().find((item) => item.id === input.agentId);
+    if (!agent || agent.hiddenAt !== undefined) return 0;
+    let sent = 0;
+    for (const registration of this.#registrations.values()) {
+      const { stored } = registration;
+      const { value, memberId } = stored;
+      if (value.mutedUntil !== null && value.mutedUntil * 1_000 > now) continue;
+      if (stored.platform !== "android" && value.token === null) continue;
+      const level = agentNotificationLevel(
+        this.#options.memberLevels?.(memberId)?.server ?? value.level,
+        this.#options.memberLevels?.(memberId)?.agents ?? null,
+        input.agentId,
+        false,
+      );
+      if (level !== "all") continue;
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: input.agentId,
+        threadId: input.threadId,
+        kind: "proactive",
+        title: input.title,
+        body: input.body,
+      };
+      Effect.runFork(
+        Effect.forkIn(this.#send(registration, content, input.body).pipe(Effect.catch(() => Effect.void)), this.#scope),
+      );
+      sent += 1;
+    }
+    return sent;
+  }
+
   setThreadReplies(sessionId: string, replies: boolean): void {
     const registration = this.#registrations.get(sessionId);
     if (!this.#running || !registration) return;

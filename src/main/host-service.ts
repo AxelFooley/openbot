@@ -204,7 +204,10 @@ interface HostServiceOptions {
   appVersion: string;
   store: TeamStore;
   agents: ForwardedApiOptions["agents"] &
-    Pick<AgentService, "adoptConversationReads" | "branchTask" | "listTaskReads" | "markTaskRead" | "readTask">;
+    Pick<
+      AgentService,
+      "adoptConversationReads" | "branchTask" | "listTaskReads" | "markTaskRead" | "readTask" | "onProactiveDelivery"
+    >;
   agentsReady: NonNullable<ForwardedApiOptions["agentsReady"]>;
   skills: NonNullable<ForwardedApiOptions["skills"]>;
   sidebarLayout: NonNullable<ForwardedApiOptions["sidebarLayout"]>;
@@ -354,6 +357,7 @@ export class HostService extends EventEmitter<HostEvents> {
   readonly #liveActivityPush: LiveActivityPushService | undefined;
   readonly #pushNotifications: PushNotificationService | undefined;
   #status: HostStatus;
+  readonly #unsubscribeProactive: () => void;
   #runtimeGeneration = 0;
   #startOperation: Fiber.Fiber<HostStatus, RemoteWorkflowError> | null = null;
   readonly #hostKeyLock = Semaphore.makeUnsafe(1);
@@ -522,6 +526,17 @@ export class HostService extends EventEmitter<HostEvents> {
             logger,
           })
         : undefined;
+    this.#unsubscribeProactive = options.agents.onProactiveDelivery((event) => {
+      const candidate = [...event.candidates].sort((left, right) => right.score - left.score)[0];
+      if (!candidate) return;
+      const agent = options.agents.listAgents().find((item) => item.id === event.agentId);
+      this.#pushNotifications?.notifyProactive({
+        agentId: event.agentId,
+        threadId: agent?.threadId ?? null,
+        title: candidate.title,
+        body: candidate.summary,
+      });
+    });
     this.#api = new TeamApiServer({
       ...(options.onMemberUse === undefined ? {} : { onMemberUse: options.onMemberUse }),
       ...(options.onClientMessage === undefined ? {} : { onClientMessage: options.onClientMessage }),
@@ -2114,6 +2129,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readonly #stopRuntime = Effect.fn("HostService.stopRuntime")(function* (this: HostService) {
     this.#webRtcOnline = false;
+    this.#unsubscribeProactive();
     const pendingPushes = yield* Effect.forkChild(
       Effect.all([this.#liveActivityPush?.dispose() ?? Effect.void, this.#pushNotifications?.dispose() ?? Effect.void]),
     );
