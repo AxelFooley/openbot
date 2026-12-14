@@ -181,6 +181,7 @@ import {
   type PinnedMessage,
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
+  type ProactivitySnapshot,
   type PromptCacheTtlSetting,
   type PromptSuggestionsSetting,
   type ProviderAccountStatus,
@@ -1466,7 +1467,83 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     () => emitAgentEvent({ type: "dashboard-pages-changed" }),
   );
 
+  let proactivityState: ProactivitySnapshot = {
+    preferences: {
+      enabled: false,
+      timezone: "UTC",
+      wakeStartMinute: 390,
+      wakeEndMinute: 1290,
+      maxEditionsPerDay: 2,
+      maxPerHour: 1,
+      maxPerWeek: 8,
+      minScore: 55,
+      urgentMinScore: 85,
+      pushEnabled: true,
+      pushMinScore: 85,
+      topicCooldownHours: 72,
+      explorationRate: 0.05,
+    },
+    candidates: [],
+    sources: [],
+    quietReasons: [],
+    metrics: { delivered: 0, acted: 0, dismissed: 0, ignored: 0, editions: 0, quietEditions: 0, precision: null },
+  };
+  const proactivity = {
+    snapshot: async () => clone(proactivityState),
+    setPreferences: async (input: {
+      enabled?: boolean;
+      pushEnabled?: boolean;
+      minScore?: number;
+      maxEditionsPerDay?: number;
+    }) => {
+      proactivityState = {
+        ...proactivityState,
+        preferences: {
+          ...proactivityState.preferences,
+          ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+          ...(input.pushEnabled === undefined ? {} : { pushEnabled: input.pushEnabled }),
+          ...(input.minScore === undefined ? {} : { minScore: input.minScore }),
+          ...(input.maxEditionsPerDay === undefined ? {} : { maxEditionsPerDay: input.maxEditionsPerDay }),
+        },
+      };
+      return clone(proactivityState);
+    },
+    setSourceWatch: async (input: { sourceId: string; watching: boolean }) => {
+      const source = {
+        sourceId: input.sourceId,
+        kind: "folder",
+        enabled: input.watching,
+        watching: input.watching,
+        watchApprovedAt: null,
+        lastPolledAt: null,
+        lastError: null,
+      };
+      return clone(source);
+    },
+    watchSource: async (input: { kind: string }) => {
+      const source = {
+        sourceId: `mock-${input.kind}`,
+        kind: input.kind,
+        enabled: true,
+        watching: true,
+        watchApprovedAt: null,
+        lastPolledAt: null,
+        lastError: null,
+      };
+      proactivityState = { ...proactivityState, sources: [...proactivityState.sources, source] };
+      return clone(source);
+    },
+    dismiss: async (input: { candidateId: string }) => {
+      proactivityState = {
+        ...proactivityState,
+        candidates: proactivityState.candidates.filter((candidate) => candidate.candidateId !== input.candidateId),
+      };
+      return clone(proactivityState);
+    },
+  };
+
   const api: OpenBotDesktopApi = {
+    proactivity,
     getAppInfo: async () => clone(appInfo),
     getSetupState: async () => clone(setupState),
     saveSetup: async ({ preferredProvider, preferredModel }) => {

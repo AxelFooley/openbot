@@ -73,6 +73,7 @@ import { createEffect, createMemo, createSignal, createStore, For, onCleanup, Sh
 import { actionToast } from "../../action-toast";
 import { desktopAnalytics } from "../../analytics";
 import { writeClipboardText } from "../../clipboard";
+import { ProactivityPanel } from "../proactivity/ProactivityPanel";
 import { HostedUpsellRoutinesNotice, hostedUpsellRoutineCreated } from "../servers/hosted-server-upsell-controller";
 import { trackRoutineAction } from "./routine-analytics";
 import { isEventRoutine, routineListSummary, routinePausedByRunLabel, routineScheduleOf } from "./routine-summary";
@@ -141,6 +142,7 @@ interface AgentRoutinesSettingsProps {
   onOpenRun?: ((messageId: string, routineId?: string) => void) | undefined;
   onOpenThread?: ((routineId: string) => Promise<boolean>) | undefined;
   agentName?: string | undefined;
+  agentId?: string | undefined;
 }
 
 function codeUnitOrder(a: string, b: string): number {
@@ -998,6 +1000,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
         </Show>
       </header>
       <div ref={scrollFades.bind} class={["agent-routines-body", scrollFades.classes()]} onScroll={scrollFades.measure}>
+        <Show when={props.agentId}>{(agentId) => <ProactivityPanel agentId={agentId()} />}</Show>
         <Show
           when={draft()}
           fallback={

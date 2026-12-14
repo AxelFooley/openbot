@@ -692,6 +692,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
             onOpenRun={props.onOpenRoutineRun}
             onOpenThread={props.onOpenRoutineThread}
             agentName={props.agent.name}
+            agentId={props.agent.id}
           />
         </div>
       </Show>
