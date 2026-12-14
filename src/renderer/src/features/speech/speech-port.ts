@@ -5,6 +5,7 @@ export interface SpeechPort {
     OpenBotDesktopApi["voice"],
     | "getSpeechSettings"
     | "getGeminiLiveStatus"
+    | "getFishLiveStatus"
     | "setSpeechSettings"
     | "getSpeechModelStatus"
     | "getModelStatuses"

@@ -36,6 +36,7 @@ interface SettingsVoiceState {
   speech: { status: SpeechModelStatus | null; settings: SpeechSettings | null; listening: boolean };
   server: VoiceServerSettings | null;
   geminiLiveKey: boolean;
+  fishLiveKey: boolean;
 }
 
 const EMPTY_STATUSES: SettingsVoiceState["statuses"] = {
@@ -72,6 +73,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
     speech: { status: null, settings: null, listening: false },
     server: null,
     geminiLiveKey: false,
+    fishLiveKey: false,
   });
   let serverRevision = 0;
   const setServer = (server: VoiceServerSettings | null) => {
@@ -108,8 +110,9 @@ export function createSettingsVoiceStore(active: () => boolean) {
       voice.getSpeechSettings(),
       voice.getServer(),
       voice.getGeminiLiveStatus(LOCAL_SERVER_ID),
+      voice.getFishLiveStatus(LOCAL_SERVER_ID),
     ])
-      .then(([statuses, settings, speechStatus, speechSettings, server, gemini]) => {
+      .then(([statuses, settings, speechStatus, speechSettings, server, gemini, fish]) => {
         if (closed) return;
         for (const status of statuses) setStatus(status);
         setState((draft) => {
@@ -118,6 +121,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
           draft.speech.settings = speechSettings;
           if (revision === serverRevision) draft.server = server;
           draft.geminiLiveKey = gemini.available;
+          draft.fishLiveKey = fish.available;
         });
       })
       .catch((error: unknown) => {
@@ -275,11 +279,15 @@ export function createSettingsVoiceStore(active: () => boolean) {
   }
 
   function setCodexLive(codexLive: boolean): void {
-    void saveSpeech(codexLive ? { codexLive, geminiLive: false } : { codexLive });
+    void saveSpeech(codexLive ? { codexLive, geminiLive: false, fishLive: false } : { codexLive });
   }
 
   function setGeminiLive(geminiLive: boolean): void {
-    void saveSpeech(geminiLive ? { geminiLive, codexLive: false } : { geminiLive });
+    void saveSpeech(geminiLive ? { geminiLive, codexLive: false, fishLive: false } : { geminiLive });
+  }
+
+  function setFishLive(fishLive: boolean): void {
+    void saveSpeech(fishLive ? { fishLive, codexLive: false, geminiLive: false } : { fishLive });
   }
 
   function setGeminiLiveKey(key: string | null): Promise<boolean> {
@@ -288,6 +296,21 @@ export function createSettingsVoiceStore(active: () => boolean) {
       .then((status) => {
         setState((draft) => {
           draft.geminiLiveKey = status.available;
+        });
+        return true;
+      })
+      .catch((error: unknown) => {
+        fail(error, key === null ? "settings.voice.apiKey.removeFailed" : "settings.voice.apiKey.saveFailed");
+        return false;
+      });
+  }
+
+  function setFishLiveKey(key: string | null): Promise<boolean> {
+    return voicePort()
+      .voice.setFishLiveKey({ key }, LOCAL_SERVER_ID)
+      .then((status) => {
+        setState((draft) => {
+          draft.fishLiveKey = status.available;
         });
         return true;
       })
@@ -407,6 +430,9 @@ export function createSettingsVoiceStore(active: () => boolean) {
     setGeminiLive,
     saveGeminiLiveKey: (key: string) => setGeminiLiveKey(key),
     removeGeminiLiveKey: () => setGeminiLiveKey(null),
+    setFishLive,
+    saveFishLiveKey: (key: string) => setFishLiveKey(key),
+    removeFishLiveKey: () => setFishLiveKey(null),
     setTurnPause,
     setSpeechVoice: (voice: SpeechVoice) =>
       void saveSpeech({ voice }).then((saved) =>

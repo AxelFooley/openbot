@@ -141,6 +141,7 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
         descriptionKey: "settings.voice.speech.codexLive.description",
       },
       { titleKey: "settings.voice.geminiLive.title", descriptionKey: "settings.voice.geminiLive.description" },
+      { titleKey: "settings.voice.fishLive.title", descriptionKey: "settings.voice.fishLive.description" },
     ],
   },
   {

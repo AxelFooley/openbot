@@ -4,6 +4,8 @@ import {
   DEFAULT_VOICE_SETTINGS,
   type DictationKeyProvider,
   ELEVENLABS_VOICE_MODEL_ID,
+  FISH_LIVE_PROVIDER_NAME,
+  type FishLiveEvent,
   type GeminiLiveEvent,
   isLocalVoiceModelId,
   type OpenBotDesktopApi,
@@ -83,6 +85,8 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
   const liveAnswerers = new Map<string, RTCPeerConnection>();
   const geminiListeners = new Set<Listener<GeminiLiveEvent>>();
   let geminiKeySaved = false;
+  const fishListeners = new Set<Listener<FishLiveEvent>>();
+  let fishKeySaved = false;
   let xaiKeySaved = options.xaiKeySaved ?? false;
   const keySaved = (provider: SpeechKeyProvider) =>
     provider === "xai" ? xaiKeySaved : ready.has(ELEVENLABS_VOICE_MODEL_ID);
@@ -318,6 +322,22 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
     onGeminiLiveEvent: (listener) => {
       geminiListeners.add(listener);
       return () => geminiListeners.delete(listener);
+    },
+    getFishLiveStatus: async () => ({ available: fishKeySaved }),
+    setFishLiveKey: async ({ key }) => {
+      fishKeySaved = key !== null;
+      return { available: fishKeySaved };
+    },
+    startFishLive: async () => {
+      throw new Error(sourceText("error.voice.speech.providerUnreachable", { provider: FISH_LIVE_PROVIDER_NAME }));
+    },
+    askFishLive: async () => undefined,
+    stopFishLive: async () => undefined,
+    appendFishLiveAudio: async () => undefined,
+    cancelFishLive: async () => undefined,
+    onFishLiveEvent: (listener) => {
+      fishListeners.add(listener);
+      return () => fishListeners.delete(listener);
     },
   };
   return { voice };

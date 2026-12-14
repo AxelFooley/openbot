@@ -876,6 +876,9 @@ export const messages = defineMessages("settings", {
     "Voice conversations with any agent use Gemini 4 Live with your Gemini API key. Your voice, your requests and the agent's replies go to Google.",
   "settings.voice.geminiLive.serverDescription":
     "Voice conversations with any agent use Gemini 4 Live with the Gemini API key of the server. Your voice, your requests and the agent's replies go to Google.",
+  "settings.voice.fishLive.title": "Fish Realtime1-Mini",
+  "settings.voice.fishLive.description":
+    "Voice conversations with any agent use Fish Realtime1-Mini with your Fish Audio API key. Your voice, your requests and the agent's replies go to Fish Audio.",
   "settings.voice.speech.speed.title": "Speed",
   "settings.voice.speech.voice.title": "Voice",
   "settings.voice.speech.voice.description":

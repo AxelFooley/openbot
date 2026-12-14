@@ -6,6 +6,7 @@ import {
   type DictationKeyProvider,
   ELEVENLABS_SPEECH_VOICES,
   ELEVENLABS_VOICE_MODEL_ID,
+  FISH_LIVE_PROVIDER_NAME,
   GEMINI_LIVE_PROVIDER_NAME,
   isElevenLabsSpeechVoice,
   isSpeechVoice,
@@ -772,6 +773,22 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
               saved={props.store.state.geminiLiveKey}
               onSave={(key) => props.store.saveGeminiLiveKey(key)}
               onRemove={() => void props.store.removeGeminiLiveKey()}
+            />
+          </Show>
+          <SwitchField
+            data-settings-row="settings.voice.fishLive.title"
+            checked={speech().settings?.fishLive ?? false}
+            disabled={!speech().settings}
+            onChange={(checked) => props.store.setFishLive(checked)}
+            label={t("settings.voice.fishLive.title")}
+            description={t("settings.voice.fishLive.description")}
+          />
+          <Show when={speech().settings?.fishLive}>
+            <VoiceKeyRow
+              providerName={FISH_LIVE_PROVIDER_NAME}
+              saved={props.store.state.fishLiveKey}
+              onSave={(key) => props.store.saveFishLiveKey(key)}
+              onRemove={() => void props.store.removeFishLiveKey()}
             />
           </Show>
         </ItemGroup>

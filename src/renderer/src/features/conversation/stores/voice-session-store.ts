@@ -1,11 +1,13 @@
 import { createEffect, createRoot, createSignal, getOwner, runWithOwner } from "solid-js";
 import type { createCodexLiveConversation } from "./codex-live-conversation-store";
+import type { createFishLiveConversation } from "./fish-live-conversation-store";
 import type { createGeminiLiveConversation } from "./gemini-live-conversation-store";
 import type { createVoiceConversation } from "./voice-conversation-store";
 
-export type VoiceConversationKind = "transcribed" | "codex-live" | "gemini-live";
+export type VoiceConversationKind = "transcribed" | "codex-live" | "gemini-live" | "fish-live";
 type VoiceConversation =
   | ReturnType<typeof createCodexLiveConversation>
+  | ReturnType<typeof createFishLiveConversation>
   | ReturnType<typeof createGeminiLiveConversation>
   | ReturnType<typeof createVoiceConversation>;
 

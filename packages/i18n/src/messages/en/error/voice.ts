@@ -62,6 +62,14 @@ export const messages = defineMessages("error.voice", {
   "error.voice.geminiLive.badAnswer": "Google sent an answer that OpenBot cannot read. Try again.",
   "error.voice.geminiLive.connectionLost":
     "Gemini live voice lost its connection. Unmute the microphone to start it again.",
+  "error.voice.fishLive.off": "Fish live voice is off. Turn it on in Settings → Voice.",
+  "error.voice.fishLive.remoteUnsupported": "Fish live voice is only available on the computer that runs the agent.",
+  "error.voice.fishLive.unavailable": "This Fish Audio API key cannot use Fish Realtime1-Mini.",
+  "error.voice.fishLive.failed": "Fish live voice could not start: {reason}",
+  "error.voice.fishLive.timedOut": "Fish live voice did not start in time. Try again.",
+  "error.voice.fishLive.badAnswer": "Fish Audio sent an answer that OpenBot cannot read. Try again.",
+  "error.voice.fishLive.connectionLost":
+    "Fish live voice lost its connection. Unmute the microphone to start it again.",
   "error.voice.server.routeOff": "The voice server is not set up for this. Check Settings → Voice.",
   "error.voice.server.keyRefused": "{host} refused the API key.",
   "error.voice.server.invalidAnswer": "{host} did not send an OpenAI-compatible answer.",
