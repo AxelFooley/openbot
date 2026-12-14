@@ -250,6 +250,12 @@ jobs:
         if: env.CODE == 'true'
         run: bun run check:desktop:static
 
+      - name: Verify the telemetry disable and initiative pilot
+        run: |
+          bun scripts/prove-no-telemetry.probe.ts
+          bun scripts/verify-no-telemetry.ts
+          node --test scripts/proactive-initiative-pilot/openbot-initiative.test.mjs
+
       # Not in the parallel group: it fetches a release tag into the shallow clone, and a parallel
       # `git fetch` (released database schemas) then fails on `.git/shallow.lock`.
       - name: Check frozen migrations
@@ -633,18 +639,6 @@ jobs:
       - name: Run the sync handshake latency E2E test
         if: ${{ !cancelled() }}
         run: bun run test:sync-handshake-latency
-
-      - name: Run the account activity reporter E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:account-activity-reporter
-
-      - name: Run the server usage reporter E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:server-usage-reporter
-
-      - name: Run the analytics region default E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:analytics-region-default
 
       - name: Run the client computer E2E test
         if: ${{ !cancelled() }}
@@ -1194,10 +1188,6 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:credit-media-agent-tools
 
-      - name: Run the credit media analytics E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
-        run: bun run test:credit-media-analytics
-
       - name: Run the workflow paid media E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:workflow-paid-media
@@ -1325,10 +1315,6 @@ jobs:
       - name: Run the Gmail send draft E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:gmail-send-draft
-
-      - name: Run the remote connect analytics E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
-        run: bun run test:remote-connect-analytics
 
       - name: Run the mobile reconnect E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
