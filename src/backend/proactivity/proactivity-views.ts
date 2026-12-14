@@ -22,6 +22,7 @@ export function preferencesView(preferences: ProactivityPreferences): Proactivit
     urgentMinScore: preferences.urgentMinScore,
     pushEnabled: preferences.pushEnabled,
     pushMinScore: preferences.pushMinScore,
+    autoWatch: preferences.autoWatch,
     topicCooldownHours: preferences.topicCooldownHours,
     explorationRate: preferences.explorationRate,
   };

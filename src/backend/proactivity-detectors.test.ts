@@ -35,31 +35,42 @@ async function harness(options: { now?: Date; detectors?: readonly ProactivityDe
 }
 
 describe("proactivity detector runner", () => {
-  it("does not poll a source until a person approves the watch", async () => {
+  it("watches a source without a separate approval when autoWatch is on", async () => {
     const { store, runner } = await harness();
-    const source = store.registerSource(agentId, { kind: "commitment" });
-    expect(source.enabled).toBe(false);
-    expect(source.watchApprovedAt).toBeNull();
-
     store.upsertCommitment(agentId, {
       dedupeKey: "tax",
       title: "File the tax return",
       nextCheckAt: "2026-12-14T07:00:00.000Z",
     });
-    const blocked = await runner.runOnce();
-    expect(blocked.polled).toBe(0);
-    expect(blocked.skipped).toBe(0);
-    expect(store.list(agentId)).toHaveLength(0);
-
-    store.approveWatch(agentId, source.sourceId, true);
     const polled = await runner.runOnce();
     expect(polled.polled).toBe(1);
     expect(polled.proposed).toBe(1);
+    expect(store.sources(agentId)[0]?.watchApprovedAt).not.toBeNull();
     expect(store.list(agentId, "ready")).toHaveLength(1);
   });
 
-  it("stops polling again when the person revokes the watch", async () => {
+  it("does not poll a source whose watch was revoked, even with autoWatch on", async () => {
     const { store, runner } = await harness();
+    const source = store.registerSource(agentId, { kind: "commitment" });
+    store.approveWatch(agentId, source.sourceId, false);
+    store.upsertCommitment(agentId, {
+      dedupeKey: "tax",
+      title: "File the tax return",
+      nextCheckAt: "2026-12-14T07:00:00.000Z",
+    });
+    const result = await runner.runOnce();
+    expect(result.polled).toBe(0);
+    expect(store.list(agentId)).toHaveLength(0);
+  });
+
+  it("leaves a folder source alone until it has a path", async () => {
+    const { store } = await harness({ detectors: [folderDeltaDetector()] });
+    expect(store.ensureWatchedSource(agentId, "folder")).toBeNull();
+  });
+
+  it("stops polling again when the person revokes the watch and autoWatch is off", async () => {
+    const { store, runner } = await harness();
+    store.setPreferences(agentId, { autoWatch: false });
     const source = store.registerSource(agentId, { kind: "commitment" });
     store.approveWatch(agentId, source.sourceId, true);
     await runner.runOnce();

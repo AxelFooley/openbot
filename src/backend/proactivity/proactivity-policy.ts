@@ -24,6 +24,8 @@ export interface ProactivityPreferences {
   explorationRate: number;
   pushEnabled: boolean;
   pushMinScore: number;
+  /** Background reading needs no per-source approval on the owner's own install. */
+  autoWatch: boolean;
   updatedAt: string;
 }
 
@@ -42,6 +44,7 @@ export const DEFAULT_PROACTIVITY_PREFERENCES: Omit<ProactivityPreferences, "agen
   explorationRate: 0.05,
   pushEnabled: true,
   pushMinScore: 85,
+  autoWatch: true,
 };
 
 export interface PushDecision {

@@ -37,6 +37,7 @@ function addProactivityV2(db: DatabaseSync): void {
     "REAL NOT NULL DEFAULT 0.05 CHECK(exploration_rate >= 0 AND exploration_rate <= 1)",
   );
   addColumn(db, "proactivity_preferences", "push_enabled", "INTEGER NOT NULL DEFAULT 1 CHECK(push_enabled IN (0, 1))");
+  addColumn(db, "proactivity_preferences", "auto_watch", "INTEGER NOT NULL DEFAULT 1 CHECK(auto_watch IN (0, 1))");
   addColumn(
     db,
     "proactivity_preferences",
@@ -69,6 +70,7 @@ function addProactivityV2(db: DatabaseSync): void {
       cursor_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(cursor_json)),
       enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0, 1)),
       watch_approved_at TEXT,
+      watch_revoked_at TEXT,
       last_polled_at TEXT,
       last_error TEXT,
       created_at TEXT NOT NULL,

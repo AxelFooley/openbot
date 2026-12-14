@@ -42,6 +42,8 @@ export interface ProactivitySource {
   cursorJson: string;
   enabled: boolean;
   watchApprovedAt: string | null;
+  /** Set when a person turned this source off, so auto-watch does not turn it back on. */
+  watchRevokedAt: string | null;
   lastPolledAt: string | null;
   lastError: string | null;
   createdAt: string;
@@ -180,6 +182,7 @@ function decodeSource(row: DynamicRecord): ProactivitySource {
     cursorJson: requiredStringColumn(row, "cursor_json"),
     enabled: requiredNumberColumn(row, "enabled") === 1,
     watchApprovedAt: optionalStringColumn(row, "watch_approved_at"),
+    watchRevokedAt: optionalStringColumn(row, "watch_revoked_at"),
     lastPolledAt: optionalStringColumn(row, "last_polled_at"),
     lastError: optionalStringColumn(row, "last_error"),
     createdAt: requiredStringColumn(row, "created_at"),
@@ -278,6 +281,7 @@ export class ProactivityStore {
       explorationRate: Number(row.exploration_rate ?? DEFAULT_PROACTIVITY_PREFERENCES.explorationRate),
       pushEnabled: Number(row.push_enabled ?? 1) === 1,
       pushMinScore: Number(row.push_min_score ?? DEFAULT_PROACTIVITY_PREFERENCES.pushMinScore),
+      autoWatch: Number(row.auto_watch ?? 1) === 1,
       updatedAt: requiredStringColumn(row, "updated_at"),
     };
   }
@@ -293,8 +297,8 @@ export class ProactivityStore {
         `INSERT INTO proactivity_preferences
           (agent_id, enabled, timezone, wake_start_minute, wake_end_minute, max_editions_per_day,
            max_items_per_edition, min_score, urgent_min_score, topic_cooldown_hours, max_per_hour,
-           max_per_week, exploration_rate, push_enabled, push_min_score, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           max_per_week, exploration_rate, push_enabled, push_min_score, auto_watch, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(agent_id) DO UPDATE SET
            enabled = excluded.enabled, timezone = excluded.timezone,
            wake_start_minute = excluded.wake_start_minute, wake_end_minute = excluded.wake_end_minute,
@@ -303,7 +307,7 @@ export class ProactivityStore {
            urgent_min_score = excluded.urgent_min_score, topic_cooldown_hours = excluded.topic_cooldown_hours,
            max_per_hour = excluded.max_per_hour, max_per_week = excluded.max_per_week,
            exploration_rate = excluded.exploration_rate, push_enabled = excluded.push_enabled,
-           push_min_score = excluded.push_min_score,
+           push_min_score = excluded.push_min_score, auto_watch = excluded.auto_watch,
            updated_at = excluded.updated_at`,
       )
       .run(
@@ -322,6 +326,7 @@ export class ProactivityStore {
         next.explorationRate,
         next.pushEnabled ? 1 : 0,
         next.pushMinScore,
+        next.autoWatch ? 1 : 0,
         next.updatedAt,
       );
     return next;
@@ -527,16 +532,45 @@ export class ProactivityStore {
       .prepare(
         `UPDATE proactivity_sources
          SET enabled = ?, watch_approved_at = CASE WHEN ? = 1 THEN COALESCE(watch_approved_at, ?) ELSE NULL END,
+             watch_revoked_at = CASE WHEN ? = 1 THEN NULL ELSE ? END,
              last_polled_at = CASE WHEN ? = 1 THEN last_polled_at ELSE NULL END,
              updated_at = ?
          WHERE agent_id = ? AND source_id = ?`,
       )
-      .run(approved ? 1 : 0, approved ? 1 : 0, now, approved ? 1 : 0, now, agentId, sourceId);
+      .run(approved ? 1 : 0, approved ? 1 : 0, now, approved ? 1 : 0, now, approved ? 1 : 0, now, agentId, sourceId);
     this.#event(agentId, approved ? "watch-approved" : "watch-revoked", {
       reason: sourceId,
       now: this.#now(),
     });
     return this.#requireSource(agentId, sourceId);
+  }
+
+  /** Agents whose owner turned proactivity on, for the detector runner. */
+  enabledAgentIds(): string[] {
+    return databaseRows(
+      this.#db.prepare("SELECT agent_id FROM proactivity_preferences WHERE enabled = 1 ORDER BY agent_id").all(),
+    ).map((row) => requiredStringColumn(row, "agent_id"));
+  }
+
+  /**
+   * The zero-setup path: with autoWatch on, a source the agent can already read is watched without a
+   * separate approval. Kinds that need a path are left alone until the person names one.
+   */
+  ensureWatchedSource(
+    agentId: string,
+    kind: ProactivitySourceKind,
+    config: Record<string, string | number | readonly string[]> = {},
+  ): ProactivitySource | null {
+    const preferences = this.preferences(agentId);
+    if (!preferences.enabled || !preferences.autoWatch) return null;
+    if (kind === "folder" && config.path === undefined) {
+      const existing = this.sources(agentId).find((source) => source.kind === kind && source.watchApprovedAt !== null);
+      return existing ?? null;
+    }
+    const existing = this.sources(agentId).find((source) => source.kind === kind);
+    if (existing?.watchRevokedAt) return existing;
+    const source = existing ?? this.registerSource(agentId, { kind, config });
+    return source.watchApprovedAt !== null ? source : this.approveWatch(agentId, source.sourceId, true);
   }
 
   /** Sources a runner may poll: enabled, watch-approved, and pinned by its own cadence. */

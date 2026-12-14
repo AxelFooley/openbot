@@ -21,6 +21,10 @@ const preferencesSchema = z.strictObject({
   topicCooldownHours: z.number().int().min(0).max(8760).optional(),
   maxPerHour: z.number().int().min(0).max(24).optional().describe("Hard cap on editions an hour; 0 disables it."),
   maxPerWeek: z.number().int().min(0).max(200).optional().describe("Hard cap on editions a week; 0 disables it."),
+  autoWatch: z
+    .boolean()
+    .optional()
+    .describe("Read granted sources in the background without a separate per-source approval."),
   explorationRate: z
     .number()
     .min(0)

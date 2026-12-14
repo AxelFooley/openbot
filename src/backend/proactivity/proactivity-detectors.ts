@@ -341,6 +341,12 @@ export class ProactivityDetectorRunner {
     this.#running = true;
     try {
       const now = this.#now();
+      for (const agentId of this.#store.enabledAgentIds()) {
+        for (const detector of this.#detectors) {
+          if (detector.kind === "custom" || detector.kind === "webhook") continue;
+          this.#store.ensureWatchedSource(agentId, detector.kind);
+        }
+      }
       const sources = this.#store.pollableSources(now, (source) => {
         const detector = this.detectorFor(source.kind);
         return detector?.cadenceMinutes ?? 60;

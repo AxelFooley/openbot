@@ -15,6 +15,7 @@ function source(kind: ProactivitySource["kind"], cursor = "{}"): ProactivitySour
     cursorJson: cursor,
     enabled: true,
     watchApprovedAt: "2026-12-14T07:00:00.000Z",
+    watchRevokedAt: null,
     lastPolledAt: null,
     lastError: null,
     createdAt: "2026-12-14T07:00:00.000Z",
