@@ -77,6 +77,7 @@ import {
   sideSplitShare,
 } from "./side-split-layout";
 import { type CodexLivePort, createCodexLiveConversation } from "./stores/codex-live-conversation-store";
+import { createFishLiveConversation, type FishLivePort } from "./stores/fish-live-conversation-store";
 import { createGeminiLiveConversation, type GeminiLivePort } from "./stores/gemini-live-conversation-store";
 import { MAX_SIDE_SPLITS } from "./stores/panels-store";
 import type { VoiceConversationKind } from "./stores/voice-session-store";
@@ -117,7 +118,11 @@ function VoiceConversationPane(pill: VoicePillPresence) {
     return ownerId ? controller.voiceSessions.running(ownerId) : null;
   });
   if (channel) return <VoiceConversation kind={running ?? "transcribed"} open={pill.open} onClosed={pill.onClosed} />;
-  const ports: LivePorts = untrack(() => ({ codex: props.runtime?.liveVoice, gemini: props.runtime?.geminiLive }));
+  const ports: LivePorts = untrack(() => ({
+    codex: props.runtime?.liveVoice,
+    gemini: props.runtime?.geminiLive,
+    fish: props.runtime?.fishLive,
+  }));
   const server = untrack(() => props.server);
   const codexSignedIn = untrack(() => codexLiveAccess(props.agentStatus.providers) !== "signIn");
   const [kind, setKind] = createSignal<VoiceConversationKind | null>(running);
@@ -135,6 +140,7 @@ function VoiceConversationPane(pill: VoicePillPresence) {
 interface LivePorts {
   codex?: CodexLivePort | undefined;
   gemini?: GeminiLivePort | undefined;
+  fish?: FishLivePort | undefined;
 }
 
 async function chooseVoiceKind(
@@ -144,14 +150,17 @@ async function chooseVoiceKind(
 ): Promise<VoiceConversationKind> {
   const serverId = server?.id ?? LOCAL_SERVER_ID;
   if (ports.gemini) return "gemini-live";
+  if (ports.fish) return "fish-live";
   if (ports.codex) return "codex-live";
   const remote = server?.kind === "remote";
   const codex = (!remote || serverSupportsCapability(server, "live-voice-v1")) && codexSignedIn;
   const gemini = !remote || serverSupportsCapability(server, "gemini-live-voice-v1");
-  if (!codex && !gemini) return "transcribed";
+  const fish = !remote;
+  if (!codex && !gemini && !fish) return "transcribed";
   const settings = await speechPort().voice.getSpeechSettings();
   if (gemini && settings.geminiLive && (await speechPort().voice.getGeminiLiveStatus(serverId)).available)
     return "gemini-live";
+  if (fish && settings.fishLive && (await speechPort().voice.getFishLiveStatus(serverId)).available) return "fish-live";
   return codex && settings.codexLive ? "codex-live" : "transcribed";
 }
 
@@ -173,6 +182,8 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
       return createCodexLiveConversation({ agentId, serverId, ...(ports?.codex ? { port: ports.codex } : {}) });
     if (kind === "gemini-live")
       return createGeminiLiveConversation({ agentId, serverId, ...(ports?.gemini ? { port: ports.gemini } : {}) });
+    if (kind === "fish-live")
+      return createFishLiveConversation({ agentId, serverId, ...(ports?.fish ? { port: ports.fish } : {}) });
     return startVoiceConversation(agentId);
   });
   const talkMode = useVoiceTalkMode();
