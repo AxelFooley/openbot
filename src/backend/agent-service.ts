@@ -74,6 +74,10 @@ import type {
   DraftAttachment,
   DuplicateAgentResult,
   EmailSyncStatus,
+  FishLiveAsk,
+  FishLiveAudio,
+  FishLiveEvent,
+  FishLiveSession,
   GeminiLiveAsk,
   GeminiLiveEvent,
   GeminiLiveSession,
@@ -281,6 +285,7 @@ import {
   FinishCheckResult,
   finishCheckPrompt,
 } from "./agent/finish-check";
+import { type FishLiveSocketFactory, FishLiveVoice } from "./agent/fish-live-voice";
 import { type GeminiLiveFetch, GeminiLiveVoice } from "./agent/gemini-live-voice";
 import { type AgentHostedSites, HostedSiteCoordinator } from "./agent/hosted-site-coordinator";
 import { ImageGenRuntime } from "./agent/image-gen-runtime";
@@ -545,6 +550,7 @@ interface AgentServiceEvents {
   liveVoice: [event: VoiceLiveEvent, memberId: string | null];
   taskReportShown: [report: ShownTaskReport];
   geminiLive: [event: GeminiLiveEvent, memberId: string | null];
+  fishLive: [event: FishLiveEvent, memberId: string | null];
 }
 
 export interface AgentServiceOptions {
@@ -614,6 +620,9 @@ export interface AgentServiceOptions {
   geminiLiveKey?: (() => string | null) | undefined;
   geminiLiveFetch?: GeminiLiveFetch | undefined;
   geminiLiveApiUrl?: string | undefined;
+  fishLiveKey?: (() => string | null) | undefined;
+  fishLiveSocket?: FishLiveSocketFactory | undefined;
+  fishLiveApiUrl?: string | undefined;
   reviewSkillsFull?: ((agentId: string) => Effect.Effect<boolean, unknown>) | undefined;
   skillLearning?: (() => SkillLearningMode) | undefined;
   userBrowsing?: Pick<UserBrowsingLog, "pending" | "reviewed" | "forgetAgent"> | undefined;
@@ -781,6 +790,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #sessionSettings: SessionSettings;
   readonly #liveVoice: LiveVoice;
   readonly #geminiLive: GeminiLiveVoice;
+  readonly #fishLive: FishLiveVoice;
   readonly #liveVoiceRelayed = new Map<string, LiveVoiceRelayed>();
   readonly #fromChrome = new Set<string>();
   readonly #clientComputer: ClientComputer | null;
@@ -2312,6 +2322,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       redact: (text) => this.#mcp.redact(text),
       ...(options.geminiLiveFetch ? { fetch: options.geminiLiveFetch } : {}),
       ...(options.geminiLiveApiUrl ? { apiUrl: options.geminiLiveApiUrl } : {}),
+    });
+    this.#fishLive = new FishLiveVoice({
+      agent: (agentId) => {
+        const agent = this.#store.get(agentId);
+        if (!agent) throw new Error(sourceText("error.agent.selectedGone"));
+        return agent;
+      },
+      apiKey: () => options.fishLiveKey?.() ?? null,
+      send: (agentId, relayed, sender) => this.#sendLiveVoiceRequest(agentId, relayed, sender),
+      reply: (agentId, deliveryId) => this.#liveVoiceReply(agentId, deliveryId),
+      emit: (event, memberId) => this.emit("fishLive", event, memberId),
+      redact: (text) => this.#mcp.redact(text),
+      ...(options.fishLiveSocket ? { socket: options.fishLiveSocket } : {}),
+      ...(options.fishLiveApiUrl ? { apiUrl: options.fishLiveApiUrl } : {}),
     });
     this.#browser.onControlChanged((state) => {
       this.#emit({ type: "browser-control-changed", state });
@@ -7280,6 +7304,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#initialized = false;
     yield* this.#liveVoice.dispose();
     this.#geminiLive.dispose();
+    this.#fishLive.dispose();
     this.#routineTimer.dispose();
     yield* this.#memoryHold.dispose();
     this.#hostedSites.dispose();
@@ -7522,6 +7547,42 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   stopGeminiLive(sessionId: string, memberId: string | null = null): Effect.Effect<void> {
     return this.#geminiLive.stop(sessionId, memberId);
+  }
+
+  fishLiveAvailable(): boolean {
+    return this.#fishLive.available();
+  }
+
+  startFishLive(
+    agentId: string,
+    owner: LiveVoiceOwner | null = null,
+  ): Effect.Effect<FishLiveSession, AgentLifecycleFailed> {
+    return this.#fishLive.start(agentId, owner).pipe(
+      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "startFishLive", cause: failure.cause })),
+    );
+  }
+
+  askFishLive(input: FishLiveAsk, memberId: string | null = null): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#fishLive
+      .ask(input, memberId)
+      .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "askFishLive", cause: failure.cause })));
+  }
+
+  appendFishLiveAudio(
+    input: FishLiveAudio,
+    memberId: string | null = null,
+  ): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#fishLive.appendAudio(input, memberId).pipe(
+      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "appendFishLiveAudio", cause: failure.cause })),
+    );
+  }
+
+  cancelFishLive(sessionId: string, memberId: string | null = null): Effect.Effect<void> {
+    return this.#fishLive.cancel(sessionId, memberId);
+  }
+
+  stopFishLive(sessionId: string, memberId: string | null = null): Effect.Effect<void> {
+    return this.#fishLive.stop(sessionId, memberId);
   }
 
   readonly prepareVoiceAgent = Effect.fn("AgentService.prepareVoiceAgent")(function* (
@@ -9440,6 +9501,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (event.type === "usage-changed") for (const provider of AGENT_PROVIDERS) this.#refreshPoolInUse(provider);
     this.#liveVoice?.observe(event);
     this.#geminiLive?.observe(event);
+    this.#fishLive?.observe(event);
     if (event.type === "turn-started") {
       this.#skipStartedWelcome(event.agentId, event.threadId, event.turnId);
       this.#steerAfterTurnStart(event.agentId, event.threadId);
