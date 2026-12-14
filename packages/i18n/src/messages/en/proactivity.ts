@@ -6,6 +6,7 @@ export const messages = defineMessages("proactivity", {
     "The agent watches what you approved and brings one thing at a time. It stays quiet when nothing is worth the interruption.",
   "proactivity.enabled": "Let this agent bring things up",
   "proactivity.push": "Push to my phone",
+  "proactivity.autoWatch": "Read what I connected without asking each time",
   "proactivity.loadFailed": "Proactivity could not load.",
   "proactivity.empty": "Nothing waiting. The agent is quiet.",
   "proactivity.metrics": "{acted} acted on of {delivered} delivered, precision {precision}.",
