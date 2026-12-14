@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { OpenBotDatabase } from "./openbot-database";
 import {
   commitmentDueDetector,
-  folderDeltaDetector,
   type DetectorCursor,
+  folderDeltaDetector,
   type ProactivityDetector,
   ProactivityDetectorRunner,
 } from "./proactivity/proactivity-detectors";
