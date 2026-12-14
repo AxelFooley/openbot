@@ -50,7 +50,7 @@ describe("inbox delta detector", () => {
     });
     expect(seen).toEqual([1_000]);
     expect(result.facts).toHaveLength(1);
-    expect(result.facts[0]).toMatchObject({ dedupeKey: "mail:m1", topic: "inbox" });
+    expect(result.facts[0]).toMatchObject({ dedupeKey: "mail:m1", clusterKey: "mail:m1", topic: "inbox" });
     expect(result.cursor?.since).toBeGreaterThan(1_700_000_000);
   });
 
@@ -96,6 +96,7 @@ describe("calendar delta detector", () => {
       limits: { maxItems: 10 },
     });
     expect(result.facts[0]?.title).toBe("Calendar: Dentist");
+    expect(result.facts[0]?.clusterKey).toBe("event:e1");
     expect(result.facts[0]?.summary).toContain("Via Roma");
     expect(result.cursor?.since).toBe("2026-12-14T08:00:00Z");
   });

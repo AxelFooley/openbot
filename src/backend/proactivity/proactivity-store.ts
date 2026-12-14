@@ -854,6 +854,15 @@ export class ProactivityStore {
           return false;
         }
         if (this.#topicInCooldown(preferences, candidate.topic, now)) return false;
+        if (candidate.clusterKey !== null && this.#clusterDeliveredRecently(agentId, candidate.clusterKey, now)) {
+          this.#suppress(candidate.candidateId, "cluster-overlap", now);
+          this.#event(agentId, "suppressed", {
+            candidateId: candidate.candidateId,
+            reason: "cluster-overlap",
+            now,
+          });
+          return false;
+        }
         if (candidate.urgency === "urgent" && candidate.score >= preferences.urgentMinScore) return true;
         const threshold = this.#threshold(agentId, preferences, candidate.topic, now, fatigue);
         if (candidate.score >= threshold) return true;

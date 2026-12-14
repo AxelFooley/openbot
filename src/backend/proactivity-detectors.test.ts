@@ -9,6 +9,7 @@ import {
   commitmentDueDetector,
   type DetectorCursor,
   folderDeltaDetector,
+  inboxDeltaDetector,
   type ProactivityDetector,
   ProactivityDetectorRunner,
 } from "./proactivity/proactivity-detectors";
@@ -133,6 +134,51 @@ describe("proactivity detector runner", () => {
     const result = await runner.runOnce();
     expect(result.polled).toBe(0);
     expect(result.skipped).toBe(1);
+  });
+});
+
+describe("one story across agents", () => {
+  it("suppresses the same inbox message after another agent delivered it", async () => {
+    const root = await mkdtemp(join(tmpdir(), "openbot-shared-inbox-"));
+    roots.push(root);
+    const database = new OpenBotDatabase(root);
+    await Effect.runPromise(database.initialize());
+    const store = new ProactivityStore({ database, now: () => new Date("2026-12-14T09:00:00.000Z") });
+    const reader = {
+      async listSince() {
+        return [
+          {
+            id: "m1",
+            subject: "Workshop slot",
+            from: "workshop@example.com",
+            snippet: "Confirm?",
+            receivedAt: "2026-12-14T08:59:00.000Z",
+          },
+        ];
+      },
+    };
+    const runner = new ProactivityDetectorRunner({ store, detectors: [inboxDeltaDetector(reader)] });
+
+    for (const id of ["agent-1", "agent-2"]) {
+      store.setPreferences(id, { enabled: true, timezone: "Europe/Rome", topicCooldownHours: 0 });
+    }
+
+    await runner.runOnce();
+    const first = store.claimEdition("agent-1");
+    expect(first.status).toBe("claimed");
+    store.confirmDelivery(
+      "agent-1",
+      first.editionId ?? "",
+      first.candidates.map((item) => item.candidateId),
+      "chat",
+    );
+
+    await runner.runOnce();
+    const second = store.claimEdition("agent-2");
+    expect(second.status).toBe("quiet");
+    const held = store.list("agent-2", "suppressed");
+    expect(held[0]?.suppressionReason).toBe("cluster-overlap");
+    database.close();
   });
 });
 

@@ -11,6 +11,7 @@ import type { ProactivitySource, ProactivitySourceKind, ProactivityStore } from 
  */
 export interface DetectorFact {
   dedupeKey: string;
+  clusterKey?: string;
   topic: string;
   title: string;
   summary: string;
@@ -130,6 +131,7 @@ export function inboxDeltaDetector(reader: InboxReader): ProactivityDetector {
         cursor: { since: nextSince },
         facts: messages.map((message) => ({
           dedupeKey: `mail:${message.id}`,
+          clusterKey: `mail:${message.id}`,
           topic: "inbox",
           title: `Mail: ${message.subject || "(no subject)"}`,
           summary: `${message.from || "Someone"} wrote about ${message.subject || "a message with no subject"}.`,
@@ -183,6 +185,7 @@ export function calendarDeltaDetector(reader: CalendarReader): ProactivityDetect
         cursor: { since: nextSince },
         facts: events.map((event) => ({
           dedupeKey: `event:${event.id}:${event.updated}`,
+          clusterKey: `event:${event.id}`,
           topic: "calendar",
           title: `Calendar: ${event.title}`,
           summary: `${event.title} starts ${event.start}${event.location ? ` at ${event.location}` : ""}.`,
@@ -232,6 +235,7 @@ export function folderDeltaDetector(readDirectory: typeof readdir = readdir): Pr
         if (facts.length >= context.limits.maxItems) break;
         facts.push({
           dedupeKey: `file:${entry.name}:${Math.round(stats.mtimeMs)}`,
+          clusterKey: `file:${path}:${Math.round(stats.mtimeMs)}`,
           topic: "files",
           title: previous === undefined ? `New file: ${entry.name}` : `Changed file: ${entry.name}`,
           summary: `${entry.name} is ${previous === undefined ? "new" : "changed"} in a folder you asked the agent to watch.`,
