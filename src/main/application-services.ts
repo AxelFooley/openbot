@@ -86,7 +86,6 @@ import { toAgentRemovalFailed } from "../backend/agent/agent-removal";
 import { pasteCodeLoginSupported } from "../backend/agent/cli-code-login";
 import { toHostedSiteOperationFailed } from "../backend/agent/hosted-site-coordinator";
 import { toMcpGatewayFailed } from "../backend/agent/mcp-gateway";
-import { PersonalInitiative, personalInitiativeUrl } from "../backend/agent/personal-initiative";
 import { ProviderAccountStore } from "../backend/agent/provider-account-store";
 import { toToolOperationFailed } from "../backend/agent/tool-operation";
 import { AgentApiKeys } from "../backend/agent-api-keys";
@@ -2607,31 +2606,10 @@ export async function createApplicationServices({
     cipher: secretCipher,
   });
   await runCauseEffect(geminiLiveKeys.load());
-  const initiativeCalendar = personalInitiativeUrl(process.env.OPENBOT_PROACTIVE_CALENDAR_ICS_URL);
-  const initiativeAgent = process.env.OPENBOT_PROACTIVE_AGENT_ID?.trim();
-  const initiativeAgentName = process.env.OPENBOT_PROACTIVE_AGENT_NAME?.trim();
-  const personalInitiative =
-    initiativeCalendar && (initiativeAgent || initiativeAgentName)
-      ? {
-          engine: new PersonalInitiative(initiativeCalendar, join(workspaceData, "personal-initiative-v1.json")),
-          allows: (agentId: string, senderId: string) => {
-            if (
-              !teamStore.configured ||
-              teamStore.getOwnerMemberId() !== senderId ||
-              teamStore.listMembers().length !== 1
-            )
-              return false;
-            if (initiativeAgent) return agentId === initiativeAgent;
-            const matches = service.listAgents().filter((agent) => agent.name === initiativeAgentName);
-            return matches.length === 1 && matches[0]?.id === agentId;
-          },
-        }
-      : undefined;
   const service: AgentService = new AgentService({
     store,
     mailbox,
     browser,
-    personalInitiative,
     usageReportWorkerPath: join(__dirname, "usage-report-worker.js"),
     conversationSearch,
     finishCheck: true,

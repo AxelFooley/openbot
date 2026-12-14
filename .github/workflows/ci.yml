@@ -250,11 +250,10 @@ jobs:
         if: env.CODE == 'true'
         run: bun run check:desktop:static
 
-      - name: Verify the telemetry disable and initiative pilot
+      - name: Verify telemetry remains disabled
         run: |
           bun scripts/prove-no-telemetry.probe.ts
           bun scripts/verify-no-telemetry.ts
-          node --test scripts/proactive-initiative-pilot/openbot-initiative.test.mjs
 
       # Not in the parallel group: it fetches a release tag into the shallow clone, and a parallel
       # `git fetch` (released database schemas) then fails on `.git/shallow.lock`.
