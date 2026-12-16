@@ -13,8 +13,20 @@ const MARKERS = [
   "currentAnalyticsInstallId",
   "OPENBOT_ANALYTICS_CAPTURE_URL",
   "/v1/me/analytics",
+  "v1/me/analytics",
   "/v1/me/server-usage",
   "/v1/me/activity",
+  "recordAnalyticsRegion",
+  "recordMobileAnalyticsRegion",
+  "analyticsRegionDefault",
+  "analytics_region_default",
+  "readAnalyticsSetting",
+  "AnalyticsPreferences.recordRegion",
+  "AnalyticsPreferences.regionDefault",
+  "CentralAuth.readAnalyticsSetting",
+  "CentralAuth.updateAnalytics",
+  "unsentAt",
+  "regionDefault",
 ];
 const INSTALL_ID = /install-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/giu;
 const MARKETPLACE_OPENPANEL = [

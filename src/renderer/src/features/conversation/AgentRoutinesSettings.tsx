@@ -76,7 +76,13 @@ import { writeClipboardText } from "../../clipboard";
 import { ProactivityPanel } from "../proactivity/ProactivityPanel";
 import { HostedUpsellRoutinesNotice, hostedUpsellRoutineCreated } from "../servers/hosted-server-upsell-controller";
 import { trackRoutineAction } from "./routine-analytics";
-import { isEventRoutine, routineListSummary, routinePausedByRunLabel, routineScheduleOf } from "./routine-summary";
+import {
+  isEventRoutine,
+  routineActiveSaveInput,
+  routineListSummary,
+  routinePausedByRunLabel,
+  routineScheduleOf,
+} from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
 import { createWebhookStatusRetry } from "./webhook-status-retry";
 
@@ -704,22 +710,11 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   async function saveRoutineActive(routine: RoutineEditorRecord, active: boolean): Promise<RoutineEditorRecord> {
-    const schedule = routineScheduleOf(routine);
-    const tracked = { triggerKind: routineTriggerKind(routine), schedule };
+    const tracked = { triggerKind: routineTriggerKind(routine), schedule: routineScheduleOf(routine) };
     const startedAt = performance.now();
     const analytics = desktopAnalytics.scope();
     try {
-      const { routine: saved } = await props.port.save({
-        routineId: routine.id,
-        name: routine.name,
-        instruction: routine.instruction,
-        active,
-        timezone: routine.timezone,
-        schedule,
-        trigger: webhookTriggerOf(routine) ?? { kind: "schedule", schedule },
-        ...(routine.limitPolicy ? { limitPolicy: routine.limitPolicy } : {}),
-        ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
-      });
+      const { routine: saved } = await props.port.save(routineActiveSaveInput(routine, active));
       trackRoutineAction(analytics, "update", tracked, startedAt, "succeeded");
       const placed =
         saved.runIn === undefined && routine.runIn !== undefined ? { ...saved, runIn: routine.runIn } : saved;
